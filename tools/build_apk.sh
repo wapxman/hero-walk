@@ -30,8 +30,9 @@ if [ "$1" != "--no-test" ]; then
 fi
 cd ../hero-walk-apk
 W=gamedata/src/main/assets/www   # файлы игры для APK и для набора Google Play
+# v126: все APK собираются с ТЕСТОВЫМИ кодами рекламы Google (-PtestAds), настоящие коды AdMob из store.properties идут только в AAB (--play)
 # с v107 сборка идёт через Gradle (реклама AdMob и покупки Google Play — библиотеки Google); ID — в hero-walk-apk/store.properties
-gbuild() { JAVA_HOME=/c/Java/jdk-17 /c/Gradle/gradle-8.13/bin/gradle -q :app:assembleRelease -PgameVersion=$V && cp app/build/outputs/apk/release/app-release.apk "$1"; }
+gbuild() { JAVA_HOME=/c/Java/jdk-17 /c/Gradle/gradle-8.13/bin/gradle -q :app:assembleRelease -PtestAds -PgameVersion=$V && cp app/build/outputs/apk/release/app-release.apk "$1"; }
 sed -i -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"$V\"/; s/android:versionName=\"1\.0\.[0-9]+\"/android:versionName=\"1.0.$V\"/" AndroidManifest.xml
 rm -rf $W && mkdir -p $W
 (cd ../hero-walk && git archive HEAD) | tar -x -C $W
