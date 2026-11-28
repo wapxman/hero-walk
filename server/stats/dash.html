@@ -144,6 +144,8 @@ if (location.hash.length > 1) {      // код из ссылки: запомин
   try { localStorage.setItem(KEY, key); } catch (e) {}
   history.replaceState(null, '', location.pathname + location.search);
 }
+// на Vercel (tenworlds-dash) данные идут по адресу /data: запросы к *.php его защита отклоняет
+const API = /vercel\.app$/.test(location.hostname) ? 'data' : 'api.php';
 const F = { days: 30, plat: /[?&]plat=test/.test(location.search) ? 'test' : 'all', tab: 'an' };      // ?plat=test — пробные события (для проверки)
 const NAMES = { android: 'Android', ios: 'iPhone', web: 'Сайт', ru: 'Русский', en: 'Английский', Ganfaul: 'Ганфаул', Eira: 'Эйра', test: 'Проба' };
 const worldName = s => { const m = /^World(\d+)/.exec(s || ''); return m ? 'Мир ' + (+m[1]) : s; };
@@ -167,7 +169,7 @@ async function load() {
   if (!key) return gate();
   let d;
   try {
-    const r = await fetch('api.php?days=' + F.days + '&plat=' + F.plat, { headers: { 'X-Key': key }, cache: 'no-store' });
+    const r = await fetch(API + '?days=' + F.days + '&plat=' + F.plat, { headers: { 'X-Key': key }, cache: 'no-store' });
     if (r.status === 403) return gate('Код не подошёл.');
     if (!r.ok) throw new Error(r.status);
     d = await r.json();

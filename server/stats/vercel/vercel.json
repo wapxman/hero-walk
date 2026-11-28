@@ -1,7 +1,7 @@
 {
   "rewrites": [
     { "source": "/", "destination": "https://abpartners.uz/tw/dash/" },
-    { "source": "/api.php", "destination": "https://abpartners.uz/tw/dash/api.php" }
+    { "source": "/data", "destination": "https://abpartners.uz/tw/dash/api.php" }
   ],
   "headers": [
     { "source": "/(.*)", "headers": [ { "key": "X-Robots-Tag", "value": "noindex, nofollow" } ] }
