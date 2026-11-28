@@ -150,7 +150,8 @@ try:
             asp = size[0] / size[1]
             chk(name + ': заставка стоит в полную высоту экрана (скипетр и ноги не режутся), по бокам — её размытая копия', bg['size'] == 'auto 100%' and bg['soft'] and bg['file'] == 200 and bg['pos'] == ('100% 50%' if asp > 1.5 else '50% 50%'), bg)
             if asp > 2.13:
-                chk(name + ': широкий экран — верх скипетра, ноги и лица обоих героев ничем не закрыты (карточки «Скоро» стоят слева от героев)', all(bg[k] == 'mMain' for k in ('tip', 'feet', 'boot1', 'boot2', 'face1', 'face2')) and r['box'][2] <= r['W'] - r['H'] * 1.5 * 0.72 + 2, [bg, r['box']])
+                # v126 (Создатель 29.11: «сместить вправо»): карточки «Скоро» и на широком экране стоят справа снизу — ноги лучницы под ними, лица и скипетр открыты
+                chk(name + ': широкий экран — верх скипетра и лица обоих героев ничем не закрыты, карточки «Скоро» стоят справа снизу', all(bg[k] == 'mMain' for k in ('tip', 'face1', 'face2')) and r['box'][2] >= r['W'] - r['H'] * 0.06 and r['box'][0] >= r['W'] * 0.6, [bg, r['box']])
             if size[0] == 915:
                 time.sleep(14); s2 = p.evaluate("(() => { const b = document.getElementById('tzBox').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), document.querySelectorAll('#tzBox .c').length]; })()")
                 chk(name + ': через 14 с карточки на том же месте (раньше уезжали через 12 с)', s2 == [round(r['box'][0]), round(r['box'][1]), 2], [s2, r['box']])

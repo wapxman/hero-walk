@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>TEN WORLDS — аналитика и продвижение</title>
+<style>
+  :root { color-scheme: dark; --bg: #111110; --card: #1a1a19; --line: #2c2c2a; --t1: #f0efec; --t2: #c3c2b7; --t3: #8d8c84;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --bad: #e66767; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--t1); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 14px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .04em; }
+  h1 small { font-size: 14px; color: var(--t3); font-weight: 400; letter-spacing: 0; margin-left: 8px; }
+  #upd { color: var(--t3); font-size: 13px; margin-left: auto; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 18px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { background: none; border: 0; color: var(--t2); padding: 7px 13px; font: inherit; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: #2a2a28; color: var(--t1); font-weight: 600; }
+  .tabs button { padding: 8px 18px; }
+  .lbl { color: var(--t3); font-size: 13px; margin-right: 6px; }
+  .grid { display: grid; gap: 12px; }
+  .kpis { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); margin-bottom: 12px; }
+  .cols2 { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); margin-bottom: 12px; }
+  .cols4 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-bottom: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .card h2 { font-size: 15px; margin: 0 0 2px; }
+  .card .sub { color: var(--t3); font-size: 13px; margin-bottom: 10px; }
+  .kpi .n { font-size: 30px; font-weight: 650; line-height: 1.15; }
+  .kpi .t { color: var(--t2); font-size: 13px; }
+  .kpi .h { color: var(--t3); font-size: 12px; margin-top: 2px; }
+  .row { display: grid; grid-template-columns: minmax(70px, 34%) 1fr 54px; gap: 8px; align-items: center; padding: 3px 0; font-size: 14px; }
+  .row .nm { color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .tr { height: 10px; }
+  .row .tr i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 2px; }
+  .row .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .fun .tr i + i { margin-top: 2px; background: var(--s3); }
+  .fun .tr, .fun .tr i { height: auto; } .fun .tr i { height: 8px; }
+  .fun .v { font-size: 13px; line-height: 1.2; }
+  .leg { display: flex; gap: 16px; color: var(--t2); font-size: 13px; margin-bottom: 8px; }
+  .leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .empty { color: var(--t3); font-size: 14px; padding: 6px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--t3); font-weight: 500; font-size: 13px; padding: 4px 8px 6px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+  td.r, th.r { text-align: right; padding-right: 0; }
+  td.msg { word-break: break-word; color: var(--t2); }
+  details { margin-top: 8px; } summary { color: var(--t3); font-size: 13px; cursor: pointer; }
+  #chart { position: relative; } #chart svg { display: block; width: 100%; height: auto; }
+  #tip { position: absolute; pointer-events: none; background: #2a2a28; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; display: none; white-space: nowrap; }
+  .note { background: #20201e; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; color: var(--t2); margin-bottom: 12px; }
+  .note b { color: var(--t1); }
+  input[type=text], input[type=password] { background: #111110; color: var(--t1); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+  button.act { background: var(--s1); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  code { background: #111110; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; word-break: break-all; }
+  #gate { max-width: 420px; margin: 18vh auto 0; text-align: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="gate" class="card" hidden>
+    <h2>TEN WORLDS — дешборд</h2>
+    <p class="sub">Введите код доступа или откройте ссылку с кодом.</p>
+    <p><input id="gk" type="password" autocomplete="off" placeholder="код доступа"> <button class="act" id="gb">Войти</button></p>
+    <p class="empty" id="ge"></p>
+  </div>
+
+  <div id="app" hidden>
+    <header>
+      <h1>TEN WORLDS <small>аналитика и продвижение</small></h1>
+      <span id="upd"></span>
+    </header>
+    <div class="bar">
+      <span class="seg tabs" id="tabs"><button data-v="an" class="on">Аналитика</button><button data-v="pr">Продвижение</button></span>
+      <span><span class="lbl">Период</span><span class="seg" id="fDays"><button data-v="7">7 дней</button><button data-v="30" class="on">30 дней</button><button data-v="90">90 дней</button></span></span>
+      <span><span class="lbl">Площадка</span><span class="seg" id="fPlat"><button data-v="all" class="on">Все</button><button data-v="android">Android</button><button data-v="ios">iPhone</button><button data-v="web">Сайт</button></span></span>
+    </div>
+    <div class="note" id="nodata" hidden><b>Данных пока нет.</b> Игроки появятся здесь, когда выйдет версия игры с отправкой статистики на наш сервер (сайт, Android, iPhone). Считаются только настоящие игроки: тестовые сборки и автопроверки сюда не попадают.</div>
+
+    <section id="an">
+      <div class="grid kpis" id="kpis"></div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Игроки по дням</h2>
+        <div class="sub">Сколько разных игроков заходило в игру и сколько из них новые</div>
+        <div class="leg"><span><i style="background:var(--s1)"></i>Играли</span><span><i style="background:var(--s2)"></i>Новые</span></div>
+        <div id="chart"><div id="tip"></div></div>
+        <details><summary>Показать таблицей</summary><div id="dayTable"></div></details>
+      </div>
+      <div class="grid cols4">
+        <div class="card"><h2>Площадка</h2><div class="sub">Игроки за период</div><div id="sPlat"></div></div>
+        <div class="card"><h2>Версия игры</h2><div class="sub">Последняя у игрока</div><div id="sVer"></div></div>
+        <div class="card"><h2>Язык</h2><div class="sub">Игроки за период</div><div id="sLang"></div></div>
+        <div class="card"><h2>Герой</h2><div class="sub">Последний выбранный</div><div id="sHero"></div></div>
+      </div>
+      <div class="grid cols2">
+        <div class="card"><h2>Прохождение по мирам</h2><div class="sub">Сколько игроков начали мир и сколько победили его босса</div>
+          <div class="leg"><span><i style="background:var(--s1)"></i>Начали мир</span><span><i style="background:var(--s3)"></i>Победили босса</span></div><div id="funnel" class="fun"></div></div>
+        <div class="card"><h2>Где гибнут</h2><div class="sub" id="dSub">Гибели героя по мирам</div><div id="dWorlds"></div></div>
+      </div>
+      <div class="grid cols2">
+        <div class="card"><h2>Кто убивает чаще всего</h2><div class="sub">Враг, от которого погиб герой (имя в коде игры)</div><div id="dKill"></div></div>
+        <div class="card"><h2>Самые трудные места</h2><div class="sub">Мир и волна с наибольшим числом гибелей</div><div id="dSpots"></div></div>
+      </div>
+      <div class="grid cols2">
+        <div class="card"><h2>Реклама и PRO</h2><div class="sub">За период</div><div class="grid kpis" id="money" style="margin:0"></div></div>
+        <div class="card"><h2>Что покупают в лавке</h2><div class="sub">Число покупок предмета (имя в коде игры)</div><div id="items"></div></div>
+      </div>
+      <div class="grid cols2">
+        <div class="card"><h2>Ролики</h2><div class="sub">Досмотрели до конца или закрыли</div><div id="cine"></div></div>
+        <div class="card"><h2>Ошибки в игре</h2><div class="sub">Сбои кода у игроков: текст, сколько раз, у скольких игроков</div><div id="errs"></div></div>
+      </div>
+    </section>
+
+    <section id="pr" hidden>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Откуда пришли новые игроки</h2>
+        <div class="sub">По метке в ссылке на веб-версию. «—» — без метки (в том числе установки из магазинов)</div>
+        <div id="sources"></div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Ссылка с меткой для рекламы и постов</h2>
+        <div class="sub">Каждой площадке — своя метка: так будет видно, откуда пришли игроки и остались ли они</div>
+        <p><input id="srcIn" type="text" placeholder="например: telegram" maxlength="40" style="width:240px"> <button class="act" id="srcCopy">Скопировать ссылку</button></p>
+        <p><code id="srcOut"></code></p>
+      </div>
+      <div class="note"><b>Магазины.</b> Число установок из Google Play и App Store, страны и поисковые запросы показывают их собственные кабинеты (Play Console, App Store Connect). Сюда их можно добавить отдельным шагом. Пока по меткам считаются переходы на веб-версию игры.</div>
+    </section>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => Number(n || 0).toLocaleString('ru-RU');
+const KEY = 'tw_dash_key';
+let key = '';
+try { key = localStorage.getItem(KEY) || key; } catch (e) {}
+if (location.hash.length > 1) {      // код из ссылки: запоминаем и убираем из адреса
+  key = decodeURIComponent(location.hash.slice(1));
+  try { localStorage.setItem(KEY, key); } catch (e) {}
+  history.replaceState(null, '', location.pathname + location.search);
+}
+const F = { days: 30, plat: /[?&]plat=test/.test(location.search) ? 'test' : 'all', tab: 'an' };      // ?plat=test — пробные события (для проверки)
+const NAMES = { android: 'Android', ios: 'iPhone', web: 'Сайт', ru: 'Русский', en: 'Английский', Ganfaul: 'Ганфаул', Eira: 'Эйра', test: 'Проба' };
+const worldName = s => { const m = /^World(\d+)/.exec(s || ''); return m ? 'Мир ' + (+m[1]) : s; };
+const spotName = s => String(s).replace(/World0?(\d+)/, 'Мир $1').replace(/Wave0?(\d+)/, 'волна $1').replace('Boss', 'босс');
+
+function seg(id, k, cb) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of $(id).children) x.classList.toggle('on', x === b);
+    F[k] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v; cb();
+  });
+}
+seg('fDays', 'days', load); seg('fPlat', 'plat', load);
+seg('tabs', 'tab', () => { $('an').hidden = F.tab !== 'an'; $('pr').hidden = F.tab !== 'pr'; });
+
+function gate(msg) { $('app').hidden = true; $('gate').hidden = false; $('ge').textContent = msg || ''; }
+$('gb').onclick = () => { key = $('gk').value.trim(); try { localStorage.setItem(KEY, key); } catch (e) {} load(); };
+$('gk').addEventListener('keydown', e => { if (e.key === 'Enter') $('gb').click(); });
+
+async function load() {
+  if (!key) return gate();
+  let d;
+  try {
+    const r = await fetch('api.php?days=' + F.days + '&plat=' + F.plat, { headers: { 'X-Key': key }, cache: 'no-store' });
+    if (r.status === 403) return gate('Код не подошёл.');
+    if (!r.ok) throw new Error(r.status);
+    d = await r.json();
+  } catch (e) { $('gate').hidden = true; $('app').hidden = false; $('upd').textContent = 'Нет связи с сервером (' + e.message + ')'; return; }
+  $('gate').hidden = true; $('app').hidden = false;
+  draw(d);
+}
+
+function kpi(n, t, h) { return '<div class="card kpi"><div class="n">' + n + '</div><div class="t">' + t + '</div>' + (h ? '<div class="h">' + h + '</div>' : '') + '</div>'; }
+const pct = r => r.of ? Math.round(100 * r.back / r.of) + '%' : '—';
+const pctH = r => r.of ? r.back + ' из ' + r.of + ' новых' : 'пока мало данных';
+
+function bars(id, rows, name, color) {
+  if (!rows || !rows.length) { $(id).innerHTML = '<div class="empty">Пока пусто</div>'; return; }
+  const max = Math.max.apply(null, rows.map(r => r[1])) || 1;
+  $(id).innerHTML = rows.map(r => { const nm = name ? name(r[0]) : (NAMES[r[0]] || r[0]);
+    return '<div class="row" title="' + esc(nm) + ': ' + fmt(r[1]) + '"><span class="nm">' + esc(nm) + '</span><span class="tr"><i style="width:' + (100 * r[1] / max) + '%' + (color ? ';background:' + color : '') + '"></i></span><span class="v">' + fmt(r[1]) + '</span></div>'; }).join('');
+}
+function table(id, head, rows, right) {
+  if (!rows || !rows.length) { $(id).innerHTML = '<div class="empty">Пока пусто</div>'; return; }
+  $(id).innerHTML = '<table><tr>' + head.map((h, i) => '<th' + (i >= right ? ' class="r"' : '') + '>' + h + '</th>').join('') + '</tr>' +
+    rows.map(r => '<tr>' + r.map((c, i) => '<td class="' + (i >= right ? 'r' : 'msg') + '">' + (typeof c === 'number' ? fmt(c) : esc(c)) + '</td>').join('') + '</tr>').join('') + '</table>';
+}
+
+function chart(days) {
+  const W = 900, H = 260, L = 38, R = 12, T = 10, B = 26, n = days.length;
+  const max = Math.max(4, Math.max.apply(null, days.map(d => Math.max(d.dau, d.new))));
+  const step = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / (step / 2 >= 1 ? step / 2 : step)) * (step / 2 >= 1 ? step / 2 : step);
+  const x = i => L + (n > 1 ? i * (W - L - R) / (n - 1) : (W - L - R) / 2), y = v => T + (H - T - B) * (1 - v / top);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Игроки по дням">';
+  for (let i = 0; i <= 4; i++) { const v = top * i / 4, yy = y(v);
+    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="#2c2c2a"/><text x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11" fill="#8d8c84">' + Math.round(v) + '</text>'; }
+  const every = Math.ceil(n / 10);
+  days.forEach((d, i) => { if (i % every === 0 || i === n - 1) s += '<text x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="' + (i === n - 1 ? 'end' : 'middle') + '" font-size="11" fill="#8d8c84">' + d.day.slice(8) + '.' + d.day.slice(5, 7) + '</text>'; });
+  for (const [k, c] of [['dau', '#3987e5'], ['new', '#d95926']]) {
+    s += '<polyline fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round" points="' + days.map((d, i) => x(i) + ',' + y(d[k])).join(' ') + '"/>';
+    if (n <= 31) days.forEach((d, i) => { s += '<circle cx="' + x(i) + '" cy="' + y(d[k]) + '" r="3" fill="' + c + '" stroke="#1a1a19" stroke-width="1.5"/>'; });
+  }
+  s += '<line id="cx" y1="' + T + '" y2="' + (H - B) + '" stroke="#8d8c84" stroke-dasharray="3 3" visibility="hidden"/></svg>';
+  const box = $('chart'), tip = $('tip'); box.querySelector('svg') && box.querySelector('svg').remove(); box.insertAdjacentHTML('beforeend', s);
+  const svg = box.querySelector('svg'), cx = svg.querySelector('#cx');
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width, i = Math.max(0, Math.min(n - 1, Math.round((px - L) * (n - 1) / (W - L - R)))), d = days[i];
+    cx.setAttribute('x1', x(i)); cx.setAttribute('x2', x(i)); cx.setAttribute('visibility', 'visible');
+    tip.innerHTML = '<b>' + d.day.slice(8) + '.' + d.day.slice(5, 7) + '</b><br>Играли: ' + fmt(d.dau) + '<br>Новые: ' + fmt(d.new) + '<br>Минут игры: ' + fmt(d.min);
+    tip.style.display = 'block'; const tx = x(i) * r.width / W;
+    tip.style.left = Math.min(r.width - tip.offsetWidth - 4, Math.max(4, tx + 12)) + 'px'; tip.style.top = '8px';
+  };
+  svg.onmouseleave = () => { tip.style.display = 'none'; cx.setAttribute('visibility', 'hidden'); };
+  table('dayTable', ['День', 'Играли', 'Новые', 'Запусков', 'Минут игры'], days.slice().reverse().map(d => [d.day.slice(8) + '.' + d.day.slice(5, 7), d.dau, d.new, d.ses, d.min]), 1);
+}
+
+function draw(d) {
+  const k = d.kpi;
+  $('upd').textContent = 'Обновлено ' + d.updated + ' (Ташкент)';
+  $('nodata').hidden = k.total > 0;
+  $('kpis').innerHTML = kpi(fmt(k.today), 'Играли сегодня', 'вчера: ' + fmt(k.yday)) + kpi(fmt(k.new_today), 'Новых сегодня') + kpi(fmt(k.d7), 'Игроков за 7 дней') +
+    kpi(fmt(k.d30), 'Игроков за 30 дней') + kpi(fmt(k.total), 'Всего установок', 'за всё время') + kpi(String(k.min_per_day).replace('.', ','), 'Минут в день на игрока', 'запусков за период: ' + fmt(k.ses)) +
+    kpi(pct(k.r1), 'Вернулись на 2-й день', pctH(k.r1)) + kpi(pct(k.r7), 'Вернулись через неделю', pctH(k.r7));
+  chart(d.byDay);
+  bars('sPlat', d.split.plat); bars('sVer', d.split.ver, v => 'v' + v); bars('sLang', d.split.lang); bars('sHero', d.split.hero);
+  const fmax = Math.max.apply(null, d.funnel.map(f => f.start)) || 1;
+  $('funnel').innerHTML = d.funnel.some(f => f.start) ? d.funnel.map(f => '<div class="row" title="Мир ' + f.w + ': начали ' + f.start + ', победили босса ' + f.boss + '"><span class="nm">Мир ' + f.w + '</span><span class="tr"><i style="width:' + (100 * f.start / fmax) + '%"></i><i style="width:' + (100 * f.boss / fmax) + '%"></i></span><span class="v">' + fmt(f.start) + '<br>' + fmt(f.boss) + '</span></div>').join('') : '<div class="empty">Пока пусто</div>';
+  $('dSub').textContent = 'Гибели героя по мирам, всего за период: ' + fmt(d.deaths.total);
+  bars('dWorlds', d.deaths.worlds, worldName, 'var(--bad)'); bars('dKill', d.deaths.killers, null, 'var(--bad)'); bars('dSpots', d.deaths.spots, spotName, 'var(--bad)');
+  const m = d.money;
+  $('money').innerHTML = kpi(fmt(m.ads), 'Показов рекламы', 'у ' + fmt(m.ads_players) + ' игроков') + kpi(fmt(m.ads_fail), 'Реклама не открылась') + kpi(fmt(m.pro), 'Покупок PRO');
+  bars('items', d.items, null, 'var(--s3)');
+  table('cine', ['Ролик', 'Досмотрели', 'Закрыли'], d.cine, 1);
+  table('errs', ['Ошибка', 'Раз', 'Игроков', 'Версия'], d.errors, 1);
+  table('sources', ['Метка', 'Новых игроков', 'Вернулись в другой день', 'Дошли до мира 2'], d.sources, 1);
+}
+
+const link = () => 'https://wapxman.github.io/hero-walk/?src=' + encodeURIComponent(($('srcIn').value.trim() || 'telegram').toLowerCase().replace(/[^a-z0-9_\-]/g, '_'));
+const showLink = () => { $('srcOut').textContent = link(); };
+$('srcIn').addEventListener('input', showLink); showLink();
+$('srcCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(link()); $('srcCopy').textContent = 'Скопировано'; setTimeout(() => { $('srcCopy').textContent = 'Скопировать ссылку'; }, 1500); };
+
+load();
+setInterval(() => { if (!document.hidden && key) load(); }, 120000);
+</script>
+</body>
+</html>

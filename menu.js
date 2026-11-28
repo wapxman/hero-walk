@@ -87,9 +87,10 @@
   #hSel .card ul .nm { list-style: none; margin: 0 0 .5vh -1.8vh; font: bold 2.3vh system-ui; color: #ffe9a8; }
   #hSel .row { gap: calc(var(--cw) * .2) !important; }
   #hSel .row .card:nth-child(2).on ul { right: 221.3%; }      /* вторая карточка: список там же, слева от первой (с учётом увеличения выбранной карточки на 4 %) */
-  /* «Скоро»: силуэт нового героя с анонса Клауди (ui/teaser/hero_card.webp — вырез из ui/teaser/hero.webp); кодом — только рамка, тень под надписью и текст */
-  #hSel .card.soon i { position: relative; box-sizing: border-box; border: .3vh solid rgba(226,186,104,.75); filter: brightness(.9); overflow: hidden; }
-  #hSel .card.soon i::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.88)); }
+  /* «Скоро» (v126, Создатель 29.11: «у каждого героя своя рамка, а у этого нет»): карточка нового героя в такой же рамке, как у героев, —
+     ui/teaser/hero_card.webp целиком нарисована в ChatGPT (Клауди, на Маке): силуэт с анонса + рамка и пустая табличка по образцу
+     ui/card_mage.webp. Кодом — только надпись на табличке. Исходник — night_19_11/hero_card_v126. */
+  #hSel .card.soon i { filter: brightness(.9); }
   #hSel .card.soon b { color: #ffcf5a; letter-spacing: .3vh; text-transform: uppercase; font-family: Georgia, serif; }
   #hSel .card.soon:active i { filter: brightness(1.1); }
   #hSel .back { position: absolute; left: 2.4vh; top: 2.4vh; width: 22vh; height: 7vh; background: ${U('h_plaque')} center / 100% 100% no-repeat; display: flex;

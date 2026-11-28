@@ -7,6 +7,7 @@
 //   • нет ключей (на сайте и в исходниках их нет — репозиторий открытый);   • тестовые сборки (все миры, уровни);
 //   • игрок выключил «Аналитика» в настройках (до v124 строка называлась «Статистика») (ключ hw_stats = '0');
 //   • автопрогон и проверки (navigator.webdriver) и адрес с ?stats=log — тестовый режим: события только пишутся в METRICS.log.
+// С v126 те же события уходят и на наш сервер (блок OWN ниже) — ему ключи не нужны, остальные запреты те же.
 // Ключи: файл stats_keys.js рядом с index.html — const STATS_KEYS = { gameKey: '…', secretKey: '…' }. В git его нет (.gitignore):
 // сборка APK делает его из файла ga_keys.json Клауди (tools/stats_keys.py android <папка>), для iPhone — то же с ios.
 // Игра пробует загрузить его сама, когда понадобился (на сайте github.io и на localhost — даже не пробует). Нет файла — нет отправки.
@@ -38,8 +39,59 @@ const METRICS = (() => {
   const eLvl = () => (typeof LEVEL !== 'undefined' && LEVEL.n) || 1;
   const hLvl = () => (typeof P !== 'undefined' && P.lvl) || 1;
 
+  // ---- своя статистика (v126): те же события уходят и на наш сервер — дешборд https://abpartners.uz/tw/dash/ ----
+  // Ключи не нужны, поэтому считаются и сайт, и iPhone. НЕ отправляется: автопрогон и проверки, ?stats=log, тестовые сборки,
+  // localhost, эмулятор Android, выключенная «Аналитика». Для проверки настоящей отправки — ?stats=own.
+  // Номер установки случайный (hw_uid); откуда пришёл игрок — метка ?src= в ссылке (hw_src). Адрес игрока сервер не хранит.
+  // Приёмник и дешборд — server/stats/ (e.php, api.php, dash.html).
+  const OWN = (() => {
+    const URL_ = CFG.own || '', FORCE = /[?&]stats=own/.test(location.search);
+    const LOCAL = /^127\.0\.0\.1$|^localhost$/.test(location.hostname), EMU = /sdk_gphone|Android SDK built|Emulator/i.test(navigator.userAgent);
+    const can = () => !!URL_ && enabled && !TESTBUILD && (FORCE || (!TEST && !LOCAL && !EMU));
+    const rnd = n => { const a = new Uint8Array(n); try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < n; i++) a[i] = Math.random() * 256; } let r = ''; for (const b of a) r += (b % 36).toString(36); return r; };
+    const keep = (k, make) => { let v = ''; try { v = localStorage.getItem(k) || ''; } catch (e) {} if (!v) { v = make(); try { localStorage.setItem(k, v); } catch (e) {} } return v; };
+    const source = () => keep('hw_src', () => {
+      const q = new URLSearchParams(location.search); let r = q.get('src') || q.get('utm_source') || '';
+      if (!r && document.referrer) { try { const h = new URL(document.referrer).hostname; if (h && h !== location.hostname) r = h; } catch (e) {} }
+      return r ? r.toLowerCase().replace(/[^a-z0-9_.\-]/g, '_').slice(0, 40) : 'none';
+    });
+    const sid = rnd(8), sent = []; let buf = [], timer = 0, hidAt = 0;
+    function add(kind, a, b, c, d, n) {
+      if (!can()) return;
+      if (buf.length < 300) buf.push([Date.now(), kind, a || '', b || '', c || '', d || '', n == null ? null : n]);
+      if (!timer) timer = setTimeout(flush, 15000);
+    }
+    function flush(leaving) {
+      clearTimeout(timer); timer = 0;
+      if (!buf.length || !can()) { buf = []; return; }
+      const now = Date.now(), m = /(\d+)/.exec(typeof V === 'string' ? V : ''), from = source();
+      const body = JSON.stringify({ u: keep('hw_uid', () => rnd(16)), s: sid, p: platform(), v: m ? +m[1] : 0, l: lang(), h: hero(), src: from === 'none' ? '' : from,
+        e: buf.map(e => [Math.max(0, Math.round((now - e[0]) / 1000)), e[1], e[2], e[3], e[4], e[5], e[6]]) });
+      buf = []; if (sent.length < 50) sent.push(body);
+      try {
+        if (leaving === true && navigator.sendBeacon) navigator.sendBeacon(URL_, new Blob([body], { type: 'text/plain' }));
+        else fetch(URL_, { method: 'POST', body, mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {});
+      } catch (e) {}
+    }
+    function from(ev) {      // событие игры → строка для нашего сервера: [вид, a, b, c, d, число]
+      const k = ev[0];
+      if (k === 'prog') add('prog', ev[1], ev[2], ev[3], (ev[4] && ev[4].killer) || '', ev[4] && ev[4].enemy_level);
+      else if (k === 'design') { const q = String(ev[1]).split(':'); add('d', q[0], q[1], q[2], q.slice(3).join(':'), ev[2]); }
+      else if (k === 'res') add('res', ev[1], ev[3], ev[4], '', ev[2]);
+      else if (k === 'ad') add('ad', ev[1], ev[2], ev[3]);
+      else if (k === 'biz') add('biz', ev[4], ev[1], '', '', ev[2]);
+      else if (k === 'err') add('err', ev[1]);
+    }
+    // время игры: раз в минуту, пока игра на экране; свернули — отдаём накопленное сразу; вернулись через 5+ минут — новый запуск
+    setInterval(() => { if (!document.hidden) add('hb', '', '', '', '', 60); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { hidAt = Date.now(); flush(true); } else if (hidAt && Date.now() - hidAt > 300000) add('open'); });
+    addEventListener('pagehide', () => flush(true));
+    return { add, from, flush, sent, get on() { return can(); } };
+  })();
+
   // ---- отправка ----
   function send(ev) {      // ev = [вид, ...поля]
+    try { OWN.from(ev); } catch (e) {}
     if (TEST) { if (log.length < 2000) log.push(ev); return; }
     if (!live()) return;
     if (state === 'ready') return push(ev);
@@ -104,7 +156,7 @@ const METRICS = (() => {
   const place = w => { const wd = (Math.ceil(w / 10) - 1) % 10 + 1, k = (w - 1) % 10 + 1; return ['World' + W2(wd), k === 10 ? 'Boss' : 'Wave' + W2(k)]; };
   const design = (id, val, f) => send(['design', id, val, f]);
   function dims() { send(['dim', hero(), lang()]); }
-  function session() { dims(); design('Session:Start:' + platform()); design('Lang:' + lang()); design('Hero:Current:' + hero()); }
+  function session() { OWN.add('open'); dims(); design('Session:Start:' + platform()); design('Lang:' + lang()); design('Hero:Current:' + hero()); }
   function newGame() { dims(); design('Game:New:' + hero()); }
   function heroPick(id) { dims(); design('Hero:Select:' + (HERO[id] || clean(id))); }
   function cine(file, watched) { design('Cinematic:' + clean(String(file).replace(/\.\w+$/, '')) + ':' + (watched ? 'Watched' : 'Skipped')); }
@@ -183,6 +235,6 @@ const METRICS = (() => {
     if (state === 'ready') { try { ga.GameAnalytics.setEnabledEventSubmission(enabled); } catch (e) {} }
     if (!enabled) queue.length = 0;
   }
-  return { log, set, _watch: watch, newGame, cine, ad, purchase, goldTag, goldOut, flush, error, TEST,
+  return { log, set, own: OWN, _watch: watch, newGame, cine, ad, purchase, goldTag, goldOut, flush, error, TEST,
     get on() { return enabled; }, get keys() { return keyState; }, get live() { return live(); }, get state() { return state; } };
 })();
