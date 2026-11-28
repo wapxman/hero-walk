@@ -1,5 +1,5 @@
 """Пакет прогонов бота (tools/balance_bot.py) и сводка по мирам: смерти, доля боссов, фласки, пропущенные раунды.
-Нужен локальный сервер игры на 8765 (python ../hero-walk-apk/dev_server.py . 8765).
+Сервер страниц на 8765 поднимает сам, если его нет.
 Запуск:  python tools/bot_batch.py --n 100 --par 5 --out C:/путь/папка [--q hard=dmg:1.1]
 Сводка по готовым файлам:  python tools/bot_batch.py --sum C:/путь/папка
 Профили по очереди: Ganfaul, Эйра, Ganfaul без рывка, Эйра без рывка (40 / 30 / 15 / 15 из 100)."""
@@ -40,6 +40,12 @@ def summary(d):
 
 if A.sum: print(summary(A.sum)); sys.exit()
 os.makedirs(A.out, exist_ok=True)
+# сервер страниц: если на 8765 никто не отвечает — поднимаем свой и в конце останавливаем (только его)
+import urllib.request
+SRV = None
+try: urllib.request.urlopen('http://localhost:8765/index.html', timeout=3).close()
+except Exception:
+    SRV = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--directory', ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(2)
 jobs = []
 for i in range(A.n):
     name, args = PROF[i % len(PROF)]
@@ -58,4 +64,5 @@ while jobs or run:
         if p.poll() is not None: run.remove(it); done += 1; bad += 0 if os.path.exists(f) else 1
         elif time.time() - ts > A.timeout: p.kill(); run.remove(it); bad += 1   # только свой процесс
     if int(time.time() - t0) % 60 < 3: print('готово %d, идёт %d, осталось %d, не дошло %d, %d мин' % (done, len(run), len(jobs), bad, (time.time() - t0) / 60))
+if SRV: SRV.terminate()
 print(summary(A.out)); print('не дошло до конца:', bad, '| время', round((time.time() - t0) / 60), 'мин')
