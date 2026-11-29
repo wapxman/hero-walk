@@ -34,7 +34,7 @@ const METRICS = (() => {
   const HERO = { mage: 'Ganfaul', archer: 'Eira' };
   const hero = () => HERO[typeof HERO_ID !== 'undefined' ? HERO_ID : ''] || clean(typeof HERO_ID !== 'undefined' ? HERO_ID : 'none');
   const lang = () => (typeof LANG !== 'undefined' && LANG.cur) || 'ru';
-  const platform = () => window.DuelStore ? 'android' : (window.webkit && window.webkit.messageHandlers) ? 'ios' : 'web';
+  const platform = () => window.DuelStore ? (DuelStore.platform || 'android') : (window.webkit && window.webkit.messageHandlers) ? 'ios' : 'web';
   const ver = () => { const m = /(\d+)/.exec(typeof V === 'string' ? V : ''); return '1.0.' + (m ? m[1] : '0'); };
   const eLvl = () => (typeof LEVEL !== 'undefined' && LEVEL.n) || 1;
   const hLvl = () => (typeof P !== 'undefined' && P.lvl) || 1;

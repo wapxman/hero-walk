@@ -13,6 +13,8 @@
 //   DuelStore.buyPro()                      → потом STORE.cb('pro', 1|0)   (1 приходит и сам — при восстановлении покупки)
 //   DuelStore.interReady() → true/false     DuelStore.showInterstitial() → потом STORE.cb('inter', 1|0)
 //   DuelStore.rewardedReady() → true/false  DuelStore.showRewarded(tag)  → потом STORE.cb('reward', 1|0, tag)
+// iPhone (ProStore.swift в hero-walk-ios): DuelStore.platform = 'ios'; DuelStore.restore() → потом STORE.cb('pro', 1|0) — кнопка
+// «Восстановить покупки» в окне PRO (её требует Apple); DuelStore.noAds = true — рекламы нет: ни рекламы, ни окна «Дальше — с рекламой».
 // Проверка в браузере без APK: ?fakestore — поддельный мост (реклама — серая заглушка на 1,5 с), ?fakestore=pro — с PRO.
 'use strict';
 const STORE = (() => {
@@ -48,7 +50,7 @@ const STORE = (() => {
 
   // ---------- ответы приложения ----------
   function cb(kind, ok, tag) {
-    if (kind === 'pro') { if (ok) { if (!pro) toast('PRO куплен — рекламы больше не будет'); if (!pro && wait && wait.kind === 'pro' && typeof METRICS !== 'undefined') METRICS.purchase('PRO'); pro = true; refreshMenu(); } const w = wait; if (w && w.kind === 'pro') { wait = null; w.done(!!ok); } return; }
+    if (kind === 'pro') { if (ok) { if (!pro) toast('PRO куплен — рекламы больше не будет'); if (!pro && wait && wait.kind === 'pro' && !wait.restore && typeof METRICS !== 'undefined') METRICS.purchase('PRO'); pro = true; refreshMenu(); } const w = wait; if (w && w.kind === 'pro') { wait = null; w.done(!!ok); } return; }
     if (kind === 'shown') { if (wait) { if (!wait.shown && typeof METRICS !== 'undefined') METRICS.ad('Show', wait.kind, wait.tag); wait.shown = true; clearTimeout(wait.t0); } return; }      // приложение: реклама открылась на экране
     const w = wait; if (!w || w.kind !== kind) return;
     wait = null; clearTimeout(w.timer); clearTimeout(w.t0); mute(false);
@@ -78,6 +80,7 @@ const STORE = (() => {
   #stWin .bt { min-width: 34vh; padding: 2vh 3vh; border-radius: 1.4vh; font: bold 3.1vh system-ui, sans-serif; color: #fff; background: #3a4a66; border: .25vh solid #6f86b3; cursor: pointer; user-select: none; }
   #stWin .bt.gold { background: linear-gradient(#e0a82a, #a86c0c); border-color: #ffe08a; color: #231400; }
   #stWin .bt:active { transform: scale(.96); }
+  #stWin .bt.lite { flex-basis: 100%; min-width: 0; padding: 1.2vh 2vh; background: none; border-color: transparent; font: 2.5vh system-ui, sans-serif; color: #b9c7e6; text-decoration: underline; }
   #stWin small { display: block; margin-top: 2vh; font-size: 2.1vh; opacity: .7; }
   #stToast { position: fixed; left: 50%; top: 12vh; transform: translateX(-50%); z-index: 61; padding: 1.4vh 3vh; border-radius: 1.2vh; background: #1a2233; border: .25vh solid #c9a24a;
     color: #ffe9a8; font: bold 2.8vh system-ui, sans-serif; opacity: 0; transition: opacity .4s; pointer-events: none; }
@@ -112,6 +115,12 @@ const STORE = (() => {
     wait = { kind: 'pro', done: ok => after && after(ok) };
     call('buyPro');
   }
+  // iPhone: вернуть PRO, купленный на этом Apple ID (новый телефон, переустановка). Ответ — STORE.cb('pro', 1|0).
+  const canRestore = () => !!(B && typeof B.restore === 'function');
+  function restore() {
+    wait = { kind: 'pro', restore: true, done: ok => { if (!ok) toast('Покупка PRO не найдена'); } };
+    call('restore');
+  }
   // экран один раз перед первой рекламой (после первой арены новой игры). На сайте рекламы нет — и экрана нет (v125: раньше там
   // было окно «Мир 3» с рассказом про приложение).
   function gate(go) {
@@ -126,7 +135,7 @@ const STORE = (() => {
   SHOP.startWave = function () {
     if (busy) return;
     const a = arguments, go = () => { busy = false; return _sw.apply(SHOP, a); };
-    if (BOT || online() || SHOP.phase !== 'rest' || P.dead > 0 || SHOP.transit || !adsZone() || pro) return go();
+    if (BOT || online() || SHOP.phase !== 'rest' || P.dead > 0 || SHOP.transit || !adsZone() || pro || (B && B.noAds)) return go();
     if (!st.gate) { busy = true; gate(() => go()); return; }      // v114: сразу в бой (раньше звали SHOP.startWave заново — и снова открывалась карта миров)
     if (!B || now() - lastAd < CFG.gapSec || !call('interReady')) return go();
     busy = true; lastAd = now();
@@ -147,7 +156,7 @@ const STORE = (() => {
       if (pro) return toast('PRO уже куплен. Спасибо!');
       if (!B) return buy();
       win('PRO', 'Одна покупка навсегда: никакой рекламы.',
-        [['Купить PRO' + priceTxt(), () => buy(), 'gold'], ['Не сейчас', () => {}]]);
+        [['Купить PRO' + priceTxt(), () => buy(), 'gold'], ['Не сейчас', () => {}]].concat(canRestore() ? [['Восстановить покупки', restore, 'lite']] : []));
     });
   }
   menu();
