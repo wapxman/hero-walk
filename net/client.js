@@ -12,7 +12,7 @@ var NETC = { on: false };   // NETC.limboBack — вернуться из Меж
   const syncMap = () => { if (!WORLDS[WORLD - 1].walk) N.setMap(WALK, DEFAULT_OBJ); else N.useMap(WALK, SOLID); };
   syncMap();
   // адрес сервера: ?server=ws://… или по умолчанию тот же компьютер, порт 8790 (локальная проверка)
-  const PROD_URL = 'wss://abpartners.uz:30777';   // боевой сервер: хостинг abpartners.uz (webspace.uz, Ташкент)
+  const PROD_URL = 'wss://game.tashkent-reklama.uz';   // боевой сервер: наш VPS (Contabo), с v128; до v127 был wss://abpartners.uz:30777 — он пока работает для старых версий
   const qs = new URLSearchParams(location.search);
   const SERVER = qs.get('server') || PROD_URL || ('ws://' + (location.hostname || 'localhost') + ':8790');
   const BIT = { q: N.B_Q, e: N.B_E, f: N.B_F, r: N.B_R };

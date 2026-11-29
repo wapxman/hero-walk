@@ -158,9 +158,9 @@
 1. Поднять версию: в `index.html` заменить все `?v=NN` на новую.
 2. `python tools/balance_sim.py` (если трогали баланс), `python tools/autotest.py` — должен быть зелёным.
 3. Коммит и `git push origin HEAD` — веб-версия обновится.
-4. Если менялись `data.js`, `roster.js`, `net/shared.js` или `server/server.js` — выложить сервер онлайна:
-   `tar -czf - data.js roster.js net/shared.js server/server.js | ssh web2game 'cd game && tar -xzf - && kill $(cat server.pid); sleep 1; bash run.sh; sleep 2; tail -2 server.log'`
-   (сервер: `~/game/server/server.js`, порт 30777, wss; `run.sh` — сторож из cron, поднимает сервер сам).
+4. Если менялись `data.js`, `roster.js`, `net/shared.js` или `server/server.js` — выложить сервер онлайна на ОБА сервера (пока в магазинах живут версии до v127):
+   - новый (VPS, с v128): `tar -czf - data.js roster.js net/shared.js server/server.js | ssh vps 'cd /srv/games/tenworlds && tar -xzf - && pm2 restart tenworlds-game'`
+   - старый (хостинг, для v126/v127): `tar -czf - data.js roster.js net/shared.js server/server.js | ssh web2game 'cd game && tar -xzf - && kill $(cat server.pid); sleep 1; bash run.sh; sleep 2; tail -2 server.log'`
 5. APK: `bash tools/build_apk.sh` — сам запускает автопрогон и **не собирает APK, если он красный**. Кладёт в `apk/` два файла: `DuelArena-vNN.apk` и `DuelArena-vNN-test-all-worlds.apk`
    (APK около 960 МБ, в git не идёт). Проект сборки — `C:\Users\User\Desktop\GitHub\hero-walk-apk`.
 6. Статус в `klod_status.txt`.
@@ -344,3 +344,9 @@
 - **На iPhone Создателя Release-сборку не ставить**, пока его телефон не добавлен в тестовые устройства AdMob: там настоящая реклама, за клики по своей банят.
 - Android и сайт от v126 по поведению не отличаются. В Google Play идёт AAB v126, в App Store — IPA v127; на проверку в магазины отправляет Клауди.
 
+## v128 (30.11): игровой сервер на нашем VPS
+- Создатель 29.11 купил VPS Contabo (77.216.149.85), Клауди перенесла туда игровой сервер: **`wss://game.tashkent-reklama.uz`** (порт 443, TLS — Caddy, сертификат продлевается сам; pm2 `tenworlds-game`, файлы — `/srv/games/tenworlds`, ssh-алиас `vps`). С домашнего адреса открыт — мини-ПК и туннели для проверки онлайна больше не нужны.
+- Игра с v128 ходит туда (`PROD_URL` в `net/client.js`, запасной адрес в `net/team.js`). Версии до v127 (в том числе те, что в магазинах) ходят на старый `wss://abpartners.uz:30777` — **его не выключать**, серверные файлы выкладывать на оба (шаг 4 выпуска). Разделы «Сервер онлайна: доступ через web2game» и заметка про туннель в v124 относятся к старому серверу.
+- Статистика (`abpartners.uz/tw/e.php`, SQLite) не переезжала. Дешборд открывается ещё и по адресу https://dash.tashkent-reklama.uz/ (данные те же).
+- Проверка нового сервера настоящей игрой вдвоём: `python tools/serve.py 8767`, затем `python tools/team_check.py wss://game.tashkent-reklama.uz 60`.
+- В магазины v128 не отправлять, пока не одобрены v126 (Google Play) и v127 (App Store): новая заливка в Play сбрасывает проверку.

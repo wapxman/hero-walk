@@ -28,7 +28,7 @@ var TEAM = { on: false, host: false, peer: null };
   // ---------- подключение ----------
   // сокет к серверу: один на игру вдвоём и на зал ожидания (v124). opened — что сделать, когда связь есть
   function wsMake(opened) {
-    const url = (NETC.S && NETC.S.url) || new URLSearchParams(location.search).get('server') || 'wss://abpartners.uz:30777';
+    const url = (NETC.S && NETC.S.url) || new URLSearchParams(location.search).get('server') || 'wss://game.tashkent-reklama.uz';
     let w; try { w = ws = new WebSocket(url); } catch (e) { return false; }
     w.onopen = () => { if (ws === w) opened(); };
     w.onmessage = m => { if (ws !== w || typeof m.data !== 'string') return; let j; try { j = JSON.parse(m.data); } catch (e) { return; } if (j && typeof j === 'object') try { onMsg(j); } catch (e) { console.error('team', e); } };
