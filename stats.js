@@ -23,8 +23,11 @@ const METRICS = (() => {
   const TEST = (!!navigator.webdriver && !/[?&]stats=send/.test(location.search)) || /[?&]stats=log/.test(location.search);      // ?stats=send — для проверки настоящей отправки (tools/stats_check.py)
   const TESTBUILD = !!(window.ALL_WORLDS || window.LEVEL_TEST);      // тестовые сборки статистику не портят
   let K = CFG.gameKey && CFG.secretKey ? { gameKey: CFG.gameKey, secretKey: CFG.secretKey } : null;
-  // где файла ключей заведомо нет — не спрашиваем (лишний 404 на сайте)
-  const SITE = /(^|\.)github\.io$|^127\.0\.0\.1$|^localhost$/.test(location.hostname) && !/[?&]stats=send/.test(location.search);
+  // где файла ключей заведомо нет — не спрашиваем (лишний 404 на сайте).
+  // Приложение iPhone открывает игру как app://localhost/ — это не машина разработчика: localhost считаем только по http(s)
+  // (до 01.12 из-за этого iPhone не слал статистику ни в GameAnalytics, ни на наш сервер).
+  const DEVHOST = /^https?:$/.test(location.protocol) && /^127\.0\.0\.1$|^localhost$/.test(location.hostname);
+  const SITE = (/(^|\.)github\.io$/.test(location.hostname) || DEVHOST) && !/[?&]stats=send/.test(location.search);
   let keyState = K ? 'yes' : (TEST || TESTBUILD || SITE) ? 'no' : 'ask';
   let enabled = true; try { enabled = localStorage.getItem(KEY) !== '0'; } catch (e) {}
   const log = [], queue = [];
@@ -46,7 +49,7 @@ const METRICS = (() => {
   // Приёмник и дешборд — server/stats/ (e.php, api.php, dash.html).
   const OWN = (() => {
     const URL_ = CFG.own || '', FORCE = /[?&]stats=own/.test(location.search);
-    const LOCAL = /^127\.0\.0\.1$|^localhost$/.test(location.hostname), EMU = /sdk_gphone|Android SDK built|Emulator/i.test(navigator.userAgent);
+    const LOCAL = DEVHOST, EMU = /sdk_gphone|Android SDK built|Emulator/i.test(navigator.userAgent);
     const can = () => !!URL_ && enabled && !TESTBUILD && (FORCE || (!TEST && !LOCAL && !EMU));
     const rnd = n => { const a = new Uint8Array(n); try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < n; i++) a[i] = Math.random() * 256; } let r = ''; for (const b of a) r += (b % 36).toString(36); return r; };
     const keep = (k, make) => { let v = ''; try { v = localStorage.getItem(k) || ''; } catch (e) {} if (!v) { v = make(); try { localStorage.setItem(k, v); } catch (e) {} } return v; };

@@ -91,7 +91,7 @@
       <button data-v="mo" class="on"><b>Деньги</b><span id="nMo">доход и расходы</span></button>
       <button data-v="fu"><b>Воронка продаж</b><span id="nFu">от рекламы до покупки</span></button>
       <button data-v="an"><b>Игроки</b><span id="nAn">кто и как играет</span></button>
-      <button data-v="so"><b>Соцсети</b><span id="nSo">TikTok, Instagram</span></button>
+      <button data-v="so"><b>Соцсети</b><span id="nSo">Instagram</span></button>
       <button data-v="pr"><b>Продвижение</b><span id="nPr">ссылки с меткой</span></button>
     </nav>
     <div class="bar">
@@ -123,6 +123,11 @@
         <h2>Рекламные кампании Apple Ads</h2>
         <div class="sub">За период: показы, нажатия, установки и расход по каждой кампании</div>
         <div id="fuCamp"></div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Реклама Instagram</h2>
+        <div class="sub">Продвижение роликов @tenworlds.official: показы, охват, клики по ссылке, посещения сайта и расход с начала продвижения</div>
+        <div id="fuMeta"></div>
       </div>
       <div class="note" id="fuNote"></div>
     </section>
@@ -317,6 +322,12 @@ function draw(d) {
   table('sources', ['Метка', 'Новых игроков', 'Вернулись в другой день', 'Дошли до мира 2'], d.sources, 1);
 }
 
+// реклама Instagram: meta — продвижения (накопительно), meta_days — по дням (collect.py + meta_ig.py)
+function metaIn(d) {
+  const st = d.store || {}, all = F.plat === 'all';
+  return { days: all ? (st.meta_days || []).filter(r => r.day >= d.from) : [], boosts: all ? (st.meta || []) : [] };
+}
+
 function drawMoney(d) {
   const st = d.store || {}, from = d.from, inR = r => r.day >= from;
   const ios = F.plat === 'all' || F.plat === 'ios', andr = F.plat === 'all' || F.plat === 'android';
@@ -324,18 +335,19 @@ function drawMoney(d) {
   const ads = ios ? (st.ads || []).filter(inR) : [], pro = ios ? (st.store || []).filter(inR).filter(r => r.kind === 'pro') : [];
   const sum = (a, k) => a.reduce((s, r) => s + (+r[k] || 0), 0);
   const money = n => (n < 0 ? '−$' : '$') + Math.abs(Number(n || 0)).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const adm = sum(am, 'earn'), proGross = sum(pro, 'usd'), proNet = proGross * 0.85, spend = sum(ads, 'spend'), income = adm + proNet, profit = income - spend;
+  const mi = metaIn(d), apSpend = sum(ads, 'spend'), igSpend = sum(mi.days, 'spend');
+  const adm = sum(am, 'earn'), proGross = sum(pro, 'usd'), proNet = proGross * 0.85, spend = apSpend + igSpend, income = adm + proNet, profit = income - spend;
   $('moKpi').innerHTML = kpi(money(income), 'Доход', 'реклама в игре + PRO после комиссии Apple') + kpi(money(adm), 'Реклама в игре', 'AdMob, расчётный') +
-    kpi(money(proNet), 'Продажи PRO', fmt(sum(pro, 'units')) + ' покупок, ' + money(proGross) + ' до комиссии 15%') + kpi(money(spend), 'Расход на рекламу', 'Apple Ads') +
+    kpi(money(proNet), 'Продажи PRO', fmt(sum(pro, 'units')) + ' покупок, ' + money(proGross) + ' до комиссии 15%') + kpi(money(spend), 'Расход на рекламу', 'Apple Ads ' + money(apSpend) + ', Instagram ' + money(igSpend)) +
     kpi(money(profit), 'Итог', profit >= 0 ? 'доход минус расход' : 'пока в минусе');
   $('nMo').textContent = money(profit) + ' итог за ' + F.days + ' дн.';
-  bars('moSrc', [['Реклама в игре', +adm.toFixed(2)], ['Продажи PRO', +proNet.toFixed(2)], ['Расход на рекламу', +spend.toFixed(2)]].filter(r => r[1] > 0), null, 'var(--s3)');
+  bars('moSrc', [['Реклама в игре', +adm.toFixed(2)], ['Продажи PRO', +proNet.toFixed(2)], ['Расход: Apple Ads', +apSpend.toFixed(2)], ['Расход: Instagram', +igSpend.toFixed(2)]].filter(r => r[1] > 0), null, 'var(--s3)');
   const imp = sum(am, 'imp'), req = sum(am, 'req');
   $('moAd').innerHTML = kpi(fmt(imp), 'Показов', 'запросов: ' + fmt(req)) + kpi(imp ? money(1000 * adm / imp) : '—', 'За 1000 показов', 'eCPM') +
     kpi(money(sum(am.filter(r => r.app === 'ios'), 'earn')), 'iPhone') + kpi(money(sum(am.filter(r => r.app === 'android'), 'earn')), 'Android');
   const days = {};
   const add = (day, k, v) => { (days[day] = days[day] || { a: 0, p: 0, s: 0 })[k] += v; };
-  am.forEach(r => add(r.day, 'a', r.earn)); pro.forEach(r => add(r.day, 'p', r.usd * 0.85)); ads.forEach(r => add(r.day, 's', r.spend));
+  am.forEach(r => add(r.day, 'a', r.earn)); pro.forEach(r => add(r.day, 'p', r.usd * 0.85)); ads.forEach(r => add(r.day, 's', r.spend)); mi.days.forEach(r => add(r.day, 's', r.spend));
   const rows = Object.keys(days).sort().reverse().filter(k => days[k].a || days[k].p || days[k].s).map(k => { const x = days[k];
     return [k.split('-').reverse().join('.'), money(x.a), money(x.p), money(x.s), money(x.a + x.p - x.s)]; });
   table('moDays', ['День', 'Реклама в игре', 'PRO', 'Расход', 'Итог'], rows, 1);
@@ -344,6 +356,8 @@ function drawMoney(d) {
   else if (!d.store) n.push('Данные о деньгах пока не пришли.');
   else {
     n.push('Обновлено ' + d.store.updated + ', раз в 2 часа. AdMob показывает расчётный доход, окончательный — в конце месяца; выплата от $100.');
+    if (d.store.apple_updated && d.store.apple_updated !== d.store.updated) n.push('Apple Ads и App Store — на ' + d.store.apple_updated + '.');
+    if (F.plat !== 'all') n.push('Реклама Instagram ведёт и на iPhone, и на Android — её расход виден только при «Все».');
     n.push('PRO — из App Store с задержкой около суток; Google Play добавится после одобрения игры.');
     if (d.store.errors && d.store.errors.length) n.push('Не удалось: ' + d.store.errors.join('; ') + '.');
   }
@@ -355,7 +369,8 @@ function drawFunnel(d) {
   const ios = F.plat === 'all' || F.plat === 'ios';             // реклама и App Store — только iPhone
   const ads = ios ? (st.ads || []).filter(inR) : [], store = ios ? (st.store || []).filter(inR) : [];
   const sum = (a, k) => a.reduce((s, r) => s + (+r[k] || 0), 0);
-  const imp = sum(ads, 'imp'), taps = sum(ads, 'taps'), inst = sum(ads, 'inst'), spend = sum(ads, 'spend');
+  const mi = metaIn(d), igImp = sum(mi.days, 'imp'), igClk = sum(mi.days, 'clicks'), igSpend = sum(mi.days, 'spend');
+  const apSpend = sum(ads, 'spend'), imp = sum(ads, 'imp') + igImp, taps = sum(ads, 'taps') + igClk, inst = sum(ads, 'inst'), spend = apSpend + igSpend;
   const dl = sum(store.filter(r => r.kind === 'app'), 'units'), proStore = sum(store.filter(r => r.kind === 'pro'), 'units');
   const usd = sum(store.filter(r => r.kind === 'pro'), 'usd');
   const firstRun = d.byDay.reduce((s, x) => s + x.new, 0);
@@ -363,12 +378,12 @@ function drawFunnel(d) {
   const pro = Math.max(proStore, d.money.pro);
   const money = n => '$' + Number(n || 0).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const per = (a, b) => b ? money(a / b) : '—';
-  $('fuKpi').innerHTML = kpi(money(spend), 'Расход на рекламу', 'Apple Ads за период') + kpi(per(spend, inst), 'Цена установки', 'расход ÷ установки с рекламы') +
+  $('fuKpi').innerHTML = kpi(money(spend), 'Расход на рекламу', 'Apple Ads ' + money(apSpend) + ', Instagram ' + money(igSpend)) + kpi(per(apSpend, inst), 'Цена установки', 'Apple Ads: расход ÷ установки с рекламы') +
     kpi(money(usd), 'Продажи PRO', 'App Store, до комиссии Apple') + kpi(per(spend, pro), 'Цена покупателя', 'расход ÷ покупки PRO') +
     kpi(spend ? Math.round(100 * (usd * 0.85 - spend) / spend) + '%' : '—', 'Окупаемость рекламы', 'продажи минус 15% Apple против расхода');
   const steps = [
-    ['ad', 'Показы рекламы', 'Apple Ads, поиск App Store', imp],
-    ['ad', 'Нажатия на рекламу', 'перешли на страницу игры', taps],
+    ['ad', 'Показы рекламы', 'Apple Ads' + (mi.boosts.length ? ' + Instagram' : ''), imp],
+    ['ad', 'Нажатия на рекламу', 'на страницу игры' + (mi.boosts.length ? ' (Instagram — клики по ссылке)' : ''), taps],
     ['ad', 'Установки с рекламы', 'Apple Ads', inst],
     ['', 'Скачивания в App Store', 'все источники, iPhone', dl],
     ['', 'Первый запуск игры', 'наша статистика' + (F.plat === 'all' ? ', все площадки' : ''), firstRun],
@@ -389,19 +404,25 @@ function drawFunnel(d) {
   const SN = { RUNNING: 'Идёт', ON_HOLD: 'Заморожена', PAUSED: 'Пауза', DELETED: 'Удалена' };
   const cr = Object.values(camp).map(c => [c.name, SN[c.status] || c.status, '$' + c.budget + '/день', c.imp, c.taps, c.inst, money(c.spend), per(c.spend, c.inst)]);
   table('fuCamp', ['Кампания', 'Статус', 'Бюджет', 'Показы', 'Нажатия', 'Установки', 'Расход', 'Цена установки'], cr, 3);
+  const MS = { ACTIVE: 'Идёт', NOT_DELIVERING: 'Не показывается', PENDING_REVIEW: 'На проверке', IN_REVIEW: 'На проверке', PAUSED: 'Пауза', REJECTED: 'Отклонена', FINISHED: 'Закончилась', COMPLETED: 'Закончилась' };
+  table('fuMeta', ['Начало', 'Аудитория', 'Статус', 'Бюджет', 'Показы', 'Охват', 'Клики', 'Посещения сайта', 'Расход', 'Цена клика'],
+    (st.meta || []).map(m => [(new Date(m.start * 1000)).toLocaleDateString('ru-RU') + ' · Reels', m.audience || '', m.status_text || MS[m.status] || m.status, '$' + m.budget + '/день',
+      m.imp, m.reach, m.clicks, m.visits, money(m.spend), per(m.spend, m.clicks)]), 4);
   const notes = [];
   if (!STORE) notes.push('Цифры рекламы и App Store видны только на dash.tashkent-reklama.uz.');
   else if (!d.store) notes.push('Цифры рекламы и App Store пока не пришли.');
   else {
-    notes.push('Реклама и App Store обновлены ' + d.store.updated + ' (раз в 2 часа; App Store отдаёт скачивания с задержкой около суток).');
+    notes.push('Обновлено ' + d.store.updated + ' (раз в 2 часа; App Store отдаёт скачивания с задержкой около суток).' +
+      (d.store.apple_updated && d.store.apple_updated !== d.store.updated ? ' Apple Ads и App Store — на ' + d.store.apple_updated + '.' : ''));
+    notes.push('Реклама Instagram: в таблице — всё время продвижения, в шагах воронки и расходе — выбранный период. Переходы с неё по ссылке /go/ig_ads — в разделе «Соцсети».');
     if (d.store.errors && d.store.errors.length) notes.push('Не удалось: ' + d.store.errors.join('; ') + '.');
   }
   notes.push('Google Play пока не подключён: игра ещё на проверке. Установки Android видны в шаге «Первый запуск игры».');
   $('fuNote').innerHTML = notes.map(esc).join('<br>');
 }
 
-const SOC = { tiktok: 'TikTok', instagram: 'Instagram', reels: 'Instagram Reels', youtube: 'YouTube', telegram: 'Telegram', facebook: 'Facebook', browser: 'браузер' };
-const GO_LINKS = ['tiktok', 'instagram', 'reels', 'youtube', 'telegram'];
+const SOC = { tiktok: 'TikTok', instagram: 'Instagram', ig_ads: 'Реклама Instagram', reels: 'Instagram Reels', youtube: 'YouTube', telegram: 'Telegram', facebook: 'Facebook', browser: 'браузер' };
+const GO_LINKS = ['instagram', 'ig_ads', 'telegram', 'youtube', 'tiktok'];
 function drawSocial(d) {
   const so = d.social || {}, from = d.from, inR = r => r.day >= from;
   const cl = (so.clicks || []).filter(inR), sum = (a, k) => a.reduce((s, r) => s + (+r[k] || 0), 0);
@@ -411,12 +432,12 @@ function drawSocial(d) {
   $('soKpi').innerHTML = kpi(acc.length ? fmt(fol) : '—', 'Подписчиков', acc.length ? acc.map(a => (SOC[a.platform] || a.platform) + ': ' + fmt(a.followers)).join(', ') : 'аккаунты ещё не подключены') +
     kpi(fmt(sum(posts, 'views')), 'Просмотров роликов', 'за период, ' + posts.length + ' постов') + kpi(fmt(sum(posts, 'likes')), 'Лайков') +
     kpi(fmt(sum(cl, 'n')), 'Переходов по ссылке', 'iPhone: ' + fmt(sum(cl.filter(r => r.plat === 'ios'), 'n')) + ', Android: ' + fmt(sum(cl.filter(r => r.plat === 'android'), 'n')));
-  table('soAcc', ['Площадка', 'Аккаунт', 'Подписчики', 'Просмотры профиля', 'Лайки всего'], acc.map(a => [SOC[a.platform] || a.platform, '@' + (a.handle || ''), +a.followers || 0, +a.profile_views || 0, +a.likes || 0]), 2);
+  table('soAcc', ['Площадка', 'Аккаунт', 'Подписчики', 'Публикаций', 'Лайки всего'], acc.map(a => [SOC[a.platform] || a.platform, '@' + (a.handle || ''), +a.followers || 0, +a.media || 0, +a.likes || 0]), 2);
   bars('soSrc', by(cl, 'src'), x => SOC[x] || x, 'var(--s2)');
   const days = {}; for (const r of cl) days[r.day] = (days[r.day] || 0) + r.n;
   bars('soDays', Object.entries(days).sort().reverse().slice(0, 31), x => x.split('-').reverse().slice(0, 2).join('.'), 'var(--s2)');
-  table('soPosts', ['Дата', 'Площадка', 'Ролик', 'Просмотры', 'Лайки', 'Комментарии', 'Репосты'],
-    posts.slice().sort((a, b) => (b.day || '').localeCompare(a.day || '')).map(p => [(p.day || '').split('-').reverse().join('.'), SOC[p.platform] || p.platform, p.title || p.url || '', +p.views || 0, +p.likes || 0, +p.comments || 0, +p.shares || 0]), 3);
+  table('soPosts', ['Дата', 'Площадка', 'Ролик', 'Просмотры', 'Охват', 'Лайки', 'Комментарии', 'Репосты', 'Сохранения'],
+    posts.slice().sort((a, b) => (b.day || '').localeCompare(a.day || '')).map(p => [(p.day || '').split('-').reverse().join('.'), SOC[p.platform] || p.platform, p.title || p.url || '', +p.views || 0, +p.reach || 0, +p.likes || 0, +p.comments || 0, +p.shares || 0, +p.saves || 0]), 3);
   $('soLinks').innerHTML = '<table>' + GO_LINKS.map(k => { const u = 'https://game.tashkent-reklama.uz/go/' + k;
     return '<tr><td class="msg">' + esc(SOC[k] || k) + '</td><td class="msg"><code>' + u + '</code></td><td class="r"><button class="act" data-u="' + u + '">Скопировать</button></td></tr>'; }).join('') + '</table>';
   $('soLinks').onclick = e => { const b = e.target.closest('button[data-u]'); if (!b) return; navigator.clipboard && navigator.clipboard.writeText(b.dataset.u); b.textContent = 'Скопировано'; setTimeout(() => { b.textContent = 'Скопировать'; }, 1500); };
@@ -425,7 +446,8 @@ function drawSocial(d) {
   else if (!d.social) n.push('Данные по соцсетям пока не пришли.');
   else {
     n.push('Переходы обновлены ' + so.updated + ' (каждые 10 минут). Любая своя метка тоже работает: game.tashkent-reklama.uz/go/blogger_ivan.');
-    n.push(so.posts_updated ? 'Посты и подписчики обновлены ' + so.posts_updated + '.' : 'Посты и подписчики появятся, когда подключим кабинеты TikTok и Instagram.');
+    n.push(so.posts_updated ? 'Instagram @tenworlds.official: посты и подписчики обновлены ' + so.posts_updated + ' (раз в 2 часа). TikTok пока не подключён (заблокирован в Узбекистане).' : 'Посты и подписчики появятся, когда подключим кабинеты TikTok и Instagram.');
+    n.push('Переходы считаются без проверяющих серверов Meta и без наших собственных проверок.');
   }
   $('soNote').innerHTML = n.map(esc).join('<br>');
 }
