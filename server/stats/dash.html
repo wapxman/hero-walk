@@ -57,6 +57,13 @@
   button.act { background: var(--s1); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
   code { background: #111110; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; word-break: break-all; }
   #gate { max-width: 420px; margin: 18vh auto 0; text-align: center; }
+  .fstep { display: grid; grid-template-columns: minmax(150px, 30%) 1fr 92px 96px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .fstep:last-child { border-bottom: 0; }
+  .fstep .nm { color: var(--t1); font-size: 14px; } .fstep .nm small { display: block; color: var(--t3); font-size: 12px; }
+  .fstep .tr { height: 18px; background: #222220; border-radius: 4px; overflow: hidden; } .fstep .tr i { display: block; height: 18px; background: var(--s1); }
+  .fstep .v { text-align: right; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .fstep .cv { text-align: right; color: var(--t3); font-size: 13px; }
+  .fstep.money .tr i { background: var(--s3); } .fstep.ad .tr i { background: var(--s2); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -75,13 +82,28 @@
       <span id="upd"></span>
     </header>
     <div class="bar">
-      <span class="seg tabs" id="tabs"><button data-v="an" class="on">Аналитика</button><button data-v="pr">Продвижение</button></span>
+      <span class="seg tabs" id="tabs"><button data-v="fu" class="on">Воронка продаж</button><button data-v="an">Аналитика</button><button data-v="pr">Продвижение</button></span>
       <span><span class="lbl">Период</span><span class="seg" id="fDays"><button data-v="7">7 дней</button><button data-v="30" class="on">30 дней</button><button data-v="90">90 дней</button></span></span>
       <span><span class="lbl">Площадка</span><span class="seg" id="fPlat"><button data-v="all" class="on">Все</button><button data-v="android">Android</button><button data-v="ios">iPhone</button><button data-v="web">Сайт</button></span></span>
     </div>
     <div class="note" id="nodata" hidden><b>Данных пока нет.</b> Игроки появятся здесь, когда выйдет версия игры с отправкой статистики на наш сервер (сайт, Android, iPhone). Считаются только настоящие игроки: тестовые сборки и автопроверки сюда не попадают.</div>
 
-    <section id="an">
+    <section id="fu">
+      <div class="grid kpis" id="fuKpi"></div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Воронка продаж</h2>
+        <div class="sub" id="fuSub">От показа рекламы до покупки PRO, за выбранный период</div>
+        <div id="fuSteps"></div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Рекламные кампании Apple Ads</h2>
+        <div class="sub">За период: показы, нажатия, установки и расход по каждой кампании</div>
+        <div id="fuCamp"></div>
+      </div>
+      <div class="note" id="fuNote"></div>
+    </section>
+
+    <section id="an" hidden>
       <div class="grid kpis" id="kpis"></div>
       <div class="card" style="margin-bottom:12px">
         <h2>Игроки по дням</h2>
@@ -145,8 +167,10 @@ if (location.hash.length > 1) {      // код из ссылки: запомин
   history.replaceState(null, '', location.pathname + location.search);
 }
 // на Vercel (tenworlds-dash) данные идут по адресу /data: запросы к *.php его защита отклоняет
-const API = /vercel\.app$/.test(location.hostname) ? 'data' : 'api.php';
-const F = { days: 30, plat: /[?&]plat=test/.test(location.search) ? 'test' : 'all', tab: 'an' };      // ?plat=test — пробные события (для проверки)
+const API = /vercel\.app$|^dash\./.test(location.hostname) ? 'data' : 'api.php';
+// цифры App Store и Apple Ads — только на dash.tashkent-reklama.uz (собирает tenworlds-steam/store/funnel/collect.py)
+const STORE = /^dash\./.test(location.hostname) ? 'store' : '';
+const F = { days: 30, plat: /[?&]plat=test/.test(location.search) ? 'test' : 'all', tab: 'fu' };      // ?plat=test — пробные события (для проверки)
 const NAMES = { android: 'Android', ios: 'iPhone', web: 'Сайт', ru: 'Русский', en: 'Английский', Ganfaul: 'Ганфаул', Eira: 'Эйра', test: 'Проба' };
 const worldName = s => { const m = /^World(\d+)/.exec(s || ''); return m ? 'Мир ' + (+m[1]) : s; };
 const spotName = s => String(s).replace(/World0?(\d+)/, 'Мир $1').replace(/Wave0?(\d+)/, 'волна $1').replace('Boss', 'босс');
@@ -159,7 +183,7 @@ function seg(id, k, cb) {
   });
 }
 seg('fDays', 'days', load); seg('fPlat', 'plat', load);
-seg('tabs', 'tab', () => { $('an').hidden = F.tab !== 'an'; $('pr').hidden = F.tab !== 'pr'; });
+seg('tabs', 'tab', () => { for (const t of ['fu', 'an', 'pr']) $(t).hidden = F.tab !== t; });
 
 function gate(msg) { $('app').hidden = true; $('gate').hidden = false; $('ge').textContent = msg || ''; }
 $('gb').onclick = () => { key = $('gk').value.trim(); try { localStorage.setItem(KEY, key); } catch (e) {} load(); };
@@ -173,6 +197,7 @@ async function load() {
     if (r.status === 403) return gate('Код не подошёл.');
     if (!r.ok) throw new Error(r.status);
     d = await r.json();
+    if (STORE) { try { const s = await fetch(STORE, { headers: { 'X-Key': key }, cache: 'no-store' }); d.store = s.ok ? await s.json() : null; } catch (e) { d.store = null; } }
   } catch (e) { $('gate').hidden = true; $('app').hidden = false; $('upd').textContent = 'Нет связи с сервером (' + e.message + ')'; return; }
   $('gate').hidden = true; $('app').hidden = false;
   draw(d);
@@ -223,6 +248,7 @@ function chart(days) {
 }
 
 function draw(d) {
+  drawFunnel(d);
   const k = d.kpi;
   $('upd').textContent = 'Обновлено ' + d.updated + ' (Ташкент)';
   $('nodata').hidden = k.total > 0;
@@ -241,6 +267,56 @@ function draw(d) {
   table('cine', ['Ролик', 'Досмотрели', 'Закрыли'], d.cine, 1);
   table('errs', ['Ошибка', 'Раз', 'Игроков', 'Версия'], d.errors, 1);
   table('sources', ['Метка', 'Новых игроков', 'Вернулись в другой день', 'Дошли до мира 2'], d.sources, 1);
+}
+
+function drawFunnel(d) {
+  const st = d.store || {}, from = d.from, inR = r => r.day >= from;
+  const ios = F.plat === 'all' || F.plat === 'ios';             // реклама и App Store — только iPhone
+  const ads = ios ? (st.ads || []).filter(inR) : [], store = ios ? (st.store || []).filter(inR) : [];
+  const sum = (a, k) => a.reduce((s, r) => s + (+r[k] || 0), 0);
+  const imp = sum(ads, 'imp'), taps = sum(ads, 'taps'), inst = sum(ads, 'inst'), spend = sum(ads, 'spend');
+  const dl = sum(store.filter(r => r.kind === 'app'), 'units'), proStore = sum(store.filter(r => r.kind === 'pro'), 'units');
+  const usd = sum(store.filter(r => r.kind === 'pro'), 'usd');
+  const firstRun = d.byDay.reduce((s, x) => s + x.new, 0);
+  const w2 = (d.funnel.find(f => f.w === 2) || {}).start || 0;
+  const pro = Math.max(proStore, d.money.pro);
+  const money = n => '$' + Number(n || 0).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const per = (a, b) => b ? money(a / b) : '—';
+  $('fuKpi').innerHTML = kpi(money(spend), 'Расход на рекламу', 'Apple Ads за период') + kpi(per(spend, inst), 'Цена установки', 'расход ÷ установки с рекламы') +
+    kpi(money(usd), 'Продажи PRO', 'App Store, до комиссии Apple') + kpi(per(spend, pro), 'Цена покупателя', 'расход ÷ покупки PRO') +
+    kpi(spend ? Math.round(100 * (usd * 0.85 - spend) / spend) + '%' : '—', 'Окупаемость рекламы', 'продажи минус 15% Apple против расхода');
+  const steps = [
+    ['ad', 'Показы рекламы', 'Apple Ads, поиск App Store', imp],
+    ['ad', 'Нажатия на рекламу', 'перешли на страницу игры', taps],
+    ['ad', 'Установки с рекламы', 'Apple Ads', inst],
+    ['', 'Скачивания в App Store', 'все источники, iPhone', dl],
+    ['', 'Первый запуск игры', 'наша статистика' + (F.plat === 'all' ? ', все площадки' : ''), firstRun],
+    ['', 'Дошли до мира 2', 'прошли первый мир', w2],
+    ['money', 'Купили PRO', proStore ? 'App Store' : 'по событиям игры', pro],
+  ];
+  if (!ios) steps.splice(0, 4);
+  const top = Math.max.apply(null, steps.map(x => x[3])) || 1;
+  $('fuSteps').innerHTML = steps.map((x, i) => {
+    const prev = i ? steps[i - 1][3] : 0, cv = i && prev ? Math.round(1000 * x[3] / prev) / 10 + '%' : '';
+    return '<div class="fstep ' + x[0] + '" title="' + esc(x[1]) + '"><span class="nm">' + esc(x[1]) + '<small>' + esc(x[2]) + '</small></span><span class="tr"><i style="width:' +
+      (x[3] ? Math.max(1.5, 100 * Math.sqrt(x[3] / top)) : 0) + '%"></i></span><span class="v">' + fmt(x[3]) + '</span><span class="cv">' + (cv ? cv + ' от пред.' : '') + '</span></div>';
+  }).join('');
+  $('fuSub').textContent = 'От показа рекламы до покупки PRO, с ' + from.split('-').reverse().join('.') + (ios ? '' : '. Реклама и App Store — только iPhone, здесь их нет');
+  const camp = {};
+  for (const r of ads) { const c = camp[r.id] = camp[r.id] || { name: r.name, imp: 0, taps: 0, inst: 0, spend: 0 };
+    c.imp += r.imp; c.taps += r.taps; c.inst += r.inst; c.spend += r.spend; c.status = r.status; c.budget = r.budget; }
+  const SN = { RUNNING: 'Идёт', ON_HOLD: 'Заморожена', PAUSED: 'Пауза', DELETED: 'Удалена' };
+  const cr = Object.values(camp).map(c => [c.name, SN[c.status] || c.status, '$' + c.budget + '/день', c.imp, c.taps, c.inst, money(c.spend), per(c.spend, c.inst)]);
+  table('fuCamp', ['Кампания', 'Статус', 'Бюджет', 'Показы', 'Нажатия', 'Установки', 'Расход', 'Цена установки'], cr, 3);
+  const notes = [];
+  if (!STORE) notes.push('Цифры рекламы и App Store видны только на dash.tashkent-reklama.uz.');
+  else if (!d.store) notes.push('Цифры рекламы и App Store пока не пришли.');
+  else {
+    notes.push('Реклама и App Store обновлены ' + d.store.updated + ' (раз в 2 часа; App Store отдаёт скачивания с задержкой около суток).');
+    if (d.store.errors && d.store.errors.length) notes.push('Не удалось: ' + d.store.errors.join('; ') + '.');
+  }
+  notes.push('Google Play пока не подключён: игра ещё на проверке. Установки Android видны в шаге «Первый запуск игры».');
+  $('fuNote').innerHTML = notes.map(esc).join('<br>');
 }
 
 const link = () => 'https://wapxman.github.io/hero-walk/?src=' + encodeURIComponent(($('srcIn').value.trim() || 'telegram').toLowerCase().replace(/[^a-z0-9_\-]/g, '_'));
