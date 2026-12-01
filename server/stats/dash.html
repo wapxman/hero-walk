@@ -93,6 +93,7 @@
       <button data-v="an"><b>Игроки</b><span id="nAn">кто и как играет</span></button>
       <button data-v="so"><b>Соцсети</b><span id="nSo">Instagram</span></button>
       <button data-v="pr"><b>Продвижение</b><span id="nPr">ссылки с меткой</span></button>
+      <button data-v="jr"><b>Журнал</b><span id="nJr">что сделано для продвижения</span></button>
     </nav>
     <div class="bar">
       
@@ -186,6 +187,16 @@
       <div class="note" id="soNote"></div>
     </section>
 
+    <section id="jr" hidden>
+      <div class="grid kpis" id="jrKpi"></div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Журнал продвижения</h2>
+        <div class="sub">Каждое действие для продвижения игры: когда, где, что сделано и что из этого вышло. Новые сверху</div>
+        <div id="jrList"></div>
+      </div>
+      <div class="note" id="jrNote"></div>
+    </section>
+
     <section id="pr" hidden>
       <div class="card" style="margin-bottom:12px">
         <h2>Откуда пришли новые игроки</h2>
@@ -233,7 +244,7 @@ function seg(id, k, cb) {
   });
 }
 seg('fDays', 'days', load); seg('fPlat', 'plat', load);
-seg('tabs', 'tab', () => { for (const t of ['mo', 'fu', 'an', 'so', 'pr']) $(t).hidden = F.tab !== t; });
+seg('tabs', 'tab', () => { for (const t of ['mo', 'fu', 'an', 'so', 'pr', 'jr']) $(t).hidden = F.tab !== t; });
 
 function gate(msg) { $('app').hidden = true; $('gate').hidden = false; $('ge').textContent = msg || ''; }
 $('gb').onclick = () => { key = $('gk').value.trim(); try { localStorage.setItem(KEY, key); } catch (e) {} load(); };
@@ -249,6 +260,7 @@ async function load() {
     d = await r.json();
     if (SOCIAL) { try { const s = await fetch(SOCIAL, { headers: { 'X-Key': key }, cache: 'no-store' }); d.social = s.ok ? await s.json() : null; } catch (e) { d.social = null; } }
     if (STORE) { try { const s = await fetch(STORE, { headers: { 'X-Key': key }, cache: 'no-store' }); d.store = s.ok ? await s.json() : null; } catch (e) { d.store = null; } }
+    if (STORE) { try { const s = await fetch('promo', { headers: { 'X-Key': key }, cache: 'no-store' }); d.promo = s.ok ? await s.json() : null; } catch (e) { d.promo = null; } }
   } catch (e) { $('gate').hidden = true; $('app').hidden = false; $('upd').textContent = 'Нет связи с сервером (' + e.message + ')'; return; }
   $('gate').hidden = true; $('app').hidden = false;
   draw(d);
@@ -302,6 +314,7 @@ function draw(d) {
   drawMoney(d);
   drawFunnel(d);
   drawSocial(d);
+  drawJournal(d);
   const k = d.kpi;
   $('upd').textContent = 'Обновлено ' + d.updated + ' (Ташкент)';
   $('nodata').hidden = k.total > 0;
@@ -450,6 +463,25 @@ function drawSocial(d) {
     n.push('Переходы считаются без проверяющих серверов Meta и без наших собственных проверок.');
   }
   $('soNote').innerHTML = n.map(esc).join('<br>');
+}
+
+function drawJournal(d) {
+  const p = d.promo || {}, all = (p.entries || []).slice().sort((a, b) => (b.ts || '').localeCompare(a.ts || '') || b.id - a.id);
+  const ST = { done: ['Сделано', 'var(--s3)'], wait: ['Ждём результат', 'var(--s1)'], fail: ['Не вышло', 'var(--bad)'] };
+  const today = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+  const chans = {}; for (const e of all) chans[e.channel] = (chans[e.channel] || 0) + 1;
+  $('jrKpi').innerHTML = kpi(fmt(all.length), 'Действий всего', 'по ' + Object.keys(chans).length + ' каналам') +
+    kpi(fmt(all.filter(e => (e.ts || '').slice(0, 10) === today).length), 'Сегодня') +
+    kpi(fmt(all.filter(e => e.status === 'wait').length), 'Ждём результат') + kpi(fmt(all.filter(e => e.status === 'fail').length), 'Не вышло');
+  $('nJr').textContent = all.length ? all.length + ' действий, последнее ' + (all[0].ts || '').slice(5).replace('-', '.') : 'что сделано для продвижения';
+  $('jrList').innerHTML = all.length ? '<table><tr><th>Когда</th><th>Канал</th><th>Что сделано</th><th>Результат</th><th class="r">Статус</th></tr>' + all.map(e => {
+    const st = ST[e.status] || [e.status || '', 'var(--t3)'];
+    const when = (e.ts || '').slice(8, 10) + '.' + (e.ts || '').slice(5, 7) + ' ' + (e.ts || '').slice(11);
+    return '<tr><td class="msg" style="white-space:nowrap">' + esc(when) + '</td><td class="msg">' + esc(e.channel) + '</td><td class="msg">' + esc(e.what) +
+      (e.link ? ' <a href="' + esc(e.link) + '" target="_blank" rel="noopener" style="color:var(--s1)">ссылка</a>' : '') + '</td><td class="msg">' + esc(e.result || '—') +
+      (e.checked ? '<br><small style="color:var(--t3)">проверено ' + esc(e.checked.slice(8, 10) + '.' + e.checked.slice(5, 7) + ' ' + e.checked.slice(11)) + '</small>' : '') +
+      '</td><td class="r" style="color:' + st[1] + ';white-space:nowrap">' + esc(st[0]) + '</td></tr>'; }).join('') + '</table>' : '<div class="empty">Пока пусто</div>';
+  $('jrNote').innerHTML = esc(p.updated ? 'Журнал обновлён ' + p.updated + '. Пишет его ассистент по ходу работы; результаты дописываются, когда появляются цифры.' : 'Журнал появится после первой записи.');
 }
 
 const link = () => 'https://wapxman.github.io/hero-walk/?src=' + encodeURIComponent(($('srcIn').value.trim() || 'telegram').toLowerCase().replace(/[^a-z0-9_\-]/g, '_'));
