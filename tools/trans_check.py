@@ -180,7 +180,7 @@ try:
             p.evaluate("window.__god = setInterval(() => { P.hp = P.maxHp; }, 30)")      # герой проверки слабый — чтобы не погиб до конца раунда
             # раунд отбит → «Начать волну» → карта → следующая арена
             t0 = time.time()
-            while time.time() - t0 < 40:
+            while time.time() - t0 < 90:      # v128: было 40 с — раунд с мини-боссом и подкреплениями иногда не успевал кончиться, проверка падала зря
                 s = st(p)
                 if s['phase'] == 'rest' and s['wave'] >= 6: break
                 if s['phase'] == 'fight': p.evaluate("for (const e of enemies.slice()) hurtEnemy(e, 1e9)")

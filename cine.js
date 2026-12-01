@@ -86,7 +86,7 @@ const CINE = (() => {
       R = document.createElement('div'); R.id = 'cine'; document.body.appendChild(R);
       for (const ev of ['pointerdown', 'touchstart', 'mousedown', 'click', 'keydown']) R.addEventListener(ev, e => e.stopPropagation());
     }
-    R.innerHTML = ''; R.classList.toggle('now', !!now); R.style.display = 'block'; void R.offsetWidth; R.classList.add('on');
+    R.innerHTML = ''; R.classList.toggle('now', !!now); R.style.display = 'block'; void R.offsetWidth; R.classList.add('on');      // отыгравший ролик освобождает тот, кто звал root (video, world) или hide
     clearTimeout(solidT); if (now) solid = true; else solidT = setTimeout(() => { solid = true; }, 650);      // v120: экран ролика стал непрозрачным — арену под ним не рисуем
     return R;
   }
@@ -94,7 +94,7 @@ const CINE = (() => {
     if (!R) return Promise.resolve();
     clearTimeout(solidT); solid = false;
     R.classList.remove('on');
-    return new Promise(r => setTimeout(() => { R.style.display = 'none'; R.innerHTML = ''; R.style.backgroundColor = ''; R.style.transition = ''; r(); }, fast ? 0 : 600));
+    return new Promise(r => setTimeout(() => { R.style.display = 'none'; R.innerHTML = ''; sweep(); R.style.backgroundColor = ''; R.style.transition = ''; r(); }, fast ? 0 : 600));
   }
   function skipBtn(parent, fn) {
     const b = document.createElement('div'); b.className = 'skip'; b.textContent = 'Продолжить'; parent.appendChild(b);
@@ -149,41 +149,118 @@ const CINE = (() => {
   // Видео готовится заранее (preload) и стоит невидимым на чёрном экране, пока не пошёл первый кадр: ни постера, ни кнопок,
   // ни значка «плей» (в приложении его рисовал WebView — там он ещё и убран в MainActivity.getDefaultVideoPoster).
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', PRE = {};
-  function mkVideo(file) {
+  // v128 (iPhone 13, App Store 1.0.127: пролог шёл со звуком, но с чёрным экраном; при английском языке ролик мира шёл по-русски).
+  // Оба случая — ролик, заготовленный заранее отдельным <video>, пока на экране играет другой. Правила с v128:
+  //   1) живой <video> в игре один: отыгравший освобождается (drop) до того, как создаётся следующий; заготовка не делается, пока идёт ролик;
+  //   2) на iPhone/iPad заготовок нет вовсе (IOS) — файлы лежат в приложении и стартуют сразу;
+  //   3) самолечение: звук идёт, а кадров нет — <video> пересоздаётся с того же места (сначала заново, потом из памяти — blob);
+  //   4) файл не загрузился — сначала повтор того же файла, и только потом (для английского) русский ролик.
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || location.protocol === 'app:' || /[?&]cineios=1/.test(location.search);
+  const LIVE = new Set(), STALE = [];      // все <video>, у которых сейчас есть файл (для проверки «не больше одного»), и отыгравшие — ждут освобождения
+  let playing = 0, wantPre = '';
+  function mkVideo(file, src) {
     const v = document.createElement('video');
     v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.controls = false; v.poster = BLANK;
     v.setAttribute('disablepictureinpicture', ''); v.setAttribute('disableremoteplayback', ''); v.setAttribute('controlslist', 'nodownload nofullscreen noremoteplayback');
-    v.preload = 'auto'; v.__url = url(file); v.src = v.__url; try { v.load(); } catch (e) {}
+    v.preload = 'auto'; v.__url = src || url(file); v.src = v.__url; LIVE.add(v); try { v.load(); } catch (e) {}
     return v;
   }
-  function preload(file) { if (!OFF && has(file) && !PRE[file]) { for (const k in PRE) if (k !== 'logo_paladium.mp4') { try { PRE[k].removeAttribute('src'); PRE[k].load(); } catch (e) {} delete PRE[k]; } PRE[file] = mkVideo(file); } }   // заранее держим один ролик
+  function drop(v) {      // освободить ролик совсем: без этого убранный с экрана <video> продолжает держать декодер
+    if (!v) return;
+    try { v.pause(); } catch (e) {}
+    try { v.removeAttribute('src'); v.load(); } catch (e) {}
+    if (v.parentNode) v.parentNode.removeChild(v);
+    if (v.__blob) { try { URL.revokeObjectURL(v.__blob); } catch (e) {} v.__blob = null; }
+    LIVE.delete(v);
+  }
+  const sweep = () => { while (STALE.length) drop(STALE.pop()); };
+  function preload(file) {
+    if (OFF || IOS || !has(file) || PRE[file]) return;
+    if (playing) { wantPre = file; return; }      // пока идёт ролик, второй не готовим — сделаем, когда этот кончится
+    for (const k in PRE) { drop(PRE[k]); delete PRE[k]; }      // заранее держим один ролик
+    PRE[file] = mkVideo(file);
+  }
+  const note = m => { try { if (typeof METRICS !== 'undefined' && METRICS.error) METRICS.error('cine: ' + m, 'cine.js', 0); } catch (e) {} };
   // Пропуск — касанием в любом месте (v116). o.tap — лого: без надписи «Пропустить»; у роликов первые 0,7 с касание не считается
   // (это ещё то нажатие, которым ролик запустили). o.now — чёрный экран сразу, без плавного появления
   function video(file, setSkip, o) {
     o = o || {};
     return new Promise(done => {
-      if (PRE[file] && PRE[file].__url !== url(file)) { try { PRE[file].removeAttribute('src'); PRE[file].load(); } catch (e) {} delete PRE[file]; }      // v123: заготовлен ролик на другом языке
-      const r = root(o.now), v = PRE[file] || mkVideo(file); delete PRE[file]; let over = false, seen1 = false, ruTry = false; const born = performance.now();
+      if (PRE[file] && PRE[file].__url !== url(file)) { drop(PRE[file]); delete PRE[file]; }      // v123: заготовлен ролик на другом языке
+      for (const k in PRE) if (k !== file) { drop(PRE[k]); delete PRE[k]; }                          // чужая заготовка во время ролика не нужна
+      const r = root(o.now); sweep();
+      let v = PRE[file] || mkVideo(file); delete PRE[file];
+      let over = false, seen1 = false, frames = 0, heals = 0, retry = 0, ruTry = false, wd = 0, base = 0, since = performance.now();
+      playing++;
       const vis = () => { if (over) return; if (document.hidden) { try { v.pause(); } catch (e) {} } else v.play().catch(() => {}); };
       const tapEnd = () => { if (o.tap) end(); };      // v121: касание по экрану закрывает только лого студии; ролики книги — только кнопкой «Продолжить»
-      const end = () => { if (over) return; over = true; document.removeEventListener('visibilitychange', vis); r.removeEventListener('pointerdown', tapEnd); try { v.pause(); } catch (e) {} if (!o.tap && seen1 && typeof METRICS !== 'undefined') METRICS.cine(file, v.ended || (v.duration > 0 && v.currentTime >= v.duration - 0.6)); done(); };
+      const end = () => {
+        if (over) return; over = true; clearInterval(wd); playing = Math.max(0, playing - 1);
+        document.removeEventListener('visibilitychange', vis); r.removeEventListener('pointerdown', tapEnd); try { v.pause(); } catch (e) {}
+        if (!o.tap && seen1 && typeof METRICS !== 'undefined') METRICS.cine(file, v.ended || (v.duration > 0 && v.currentTime >= v.duration - 0.6));
+        STALE.push(v);      // последний кадр остаётся на экране, пока его не сменит следующий экран (root / hide) — тогда ролик освобождается
+        if (wantPre && !playing) { const w = wantPre; wantPre = ''; setTimeout(() => { if (!playing) preload(w); }, 700); }      // после того как экран ролика погас и ролик освобождён
+        done();
+      };
       document.addEventListener('visibilitychange', vis);
       const wait = el('wait', r);
       const first = () => { if (seen1 || over) return; seen1 = true; v.classList.add('on'); wait.classList.remove('on'); };
+      // есть ли картинка: кадр дошёл до экрана (requestVideoFrameCallback), а где такого вызова нет — по счётчику кадров и размеру
+      const hasPic = () => {
+        if (frames > 0) return true;
+        if (v.requestVideoFrameCallback) return false;
+        try { const q = v.getVideoPlaybackQuality && v.getVideoPlaybackQuality(); if (q && q.totalVideoFrames > 0) return true; } catch (e) {}
+        return v.webkitDecodedFrameCount > 0 || (v.webkitDecodedFrameCount == null && v.videoWidth > 0);
+      };
+      // в браузере видео со звуком без нажатия нельзя — идём без звука; over: пропустили, пока грузился (v117).
+      // Если же не загрузился сам файл (x.error) или ролик уже заменён другим (x !== v) — этим занимается failed(), здесь не трогаем
+      const start = x => { x.play().catch(() => { if (over || x !== v || x.error) return; x.muted = true; x.play().catch(() => { if (!over && x === v && !x.error) end(); }); }); };
+      function wire(x) {
+        x.addEventListener('ended', () => { if (x === v) end(); });
+        x.addEventListener('error', () => { if (x === v && !over) failed(); });
+        x.addEventListener('timeupdate', () => { if (x === v && x.currentTime > 0) first(); });
+        if (x.requestVideoFrameCallback) x.requestVideoFrameCallback(() => { if (x === v) { frames++; first(); } });
+      }
+      // заменить <video> новым и продолжить с места at: src — другой адрес (русский ролик или blob из памяти)
+      function swap(src, at, blob) {
+        const old = v, muted = old.muted, nv = mkVideo(file, src);
+        if (blob) nv.__blob = src;
+        nv.muted = muted; if (seen1) nv.classList.add('on');
+        v = nv; frames = 0; base = at; since = performance.now(); wire(nv);
+        if (old.parentNode) old.parentNode.insertBefore(nv, old); else r.insertBefore(nv, r.firstChild);
+        drop(old);
+        if (at > 0.3) nv.addEventListener('loadedmetadata', () => { try { nv.currentTime = at; } catch (e) {} }, { once: true });
+        start(nv);
+      }
+      // файл не загрузился: повтор того же файла → (английский) русский ролик → закрываем
+      function failed() {
+        const at = v.currentTime || 0;
+        if (retry < 1) { retry++; note('retry ' + file); return swap(v.__blob ? url(file) : v.__url, at); }
+        if (!ruTry && /cine_en\//.test(url(file))) { ruTry = true; note('en->ru ' + file); return swap('cine/' + file + (typeof V === 'string' ? V : ''), at); }
+        note('fail ' + file); end();
+      }
+      // звук идёт (время растёт), а картинки нет — пересоздаём ролик: сначала просто заново, потом целиком из памяти
+      async function heal() {
+        const at = v.currentTime || 0, n = ++heals;
+        note('heal' + n + ' ' + file);
+        if (n === 1) return swap(v.__url, at);
+        try { const b = await (await fetch(v.__blob ? url(file) : v.__url)).blob(); if (!over) swap(URL.createObjectURL(b), Math.max(at, v.currentTime || 0), true); } catch (e) {}
+      }
+      wd = setInterval(() => {
+        if (over) return clearInterval(wd);
+        if (document.hidden || v.paused || v.seeking) return;
+        if (hasPic()) { if (v.currentTime > 3) clearInterval(wd); return; }
+        if (v.currentTime > base + 1.2 && performance.now() - since > 1500) { if (heals < 2) heal(); else { clearInterval(wd); note('nopic ' + file); } }      // новому ролику даём время показать первый кадр
+      }, 400);
       v.classList.remove('on');
       try { if (v.currentTime > 0) v.currentTime = 0; } catch (e) {}      // v119: ролик всегда идёт с самого начала
-      v.addEventListener('ended', end);
-      // английский ролик не загрузился — показываем русский (один раз), и только если и он не идёт — закрываем
-      v.addEventListener('error', () => { if (!ruTry && !over && /cine_en\//.test(v.__url || '')) { ruTry = true; v.__url = 'cine/' + file + (typeof V === 'string' ? V : ''); v.src = v.__url; try { v.load(); } catch (e) {} v.play().catch(() => {}); } else end(); });
-      v.addEventListener('timeupdate', () => { if (v.currentTime > 0) first(); });
-      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(first);
+      wire(v);
       r.appendChild(v);
       if (!o.tap) skipBtn(r, end);
       r.addEventListener('pointerdown', tapEnd);
       if (setSkip) setSkip(end);
       setDuck(0);
-      // в браузере видео со звуком без нажатия запускать нельзя — тогда идём без звука; в приложении звук разрешён
-      v.play().catch(() => { if (over) return; v.muted = true; v.play().catch(end); });      // over: пропустили, пока ролик грузился, — заново (без звука) не запускаем (v117)
+      start(v);
       setTimeout(() => { if (!seen1 && !over) wait.classList.add('on'); }, 1500);   // долго грузится — тонкое колечко ожидания
       const guard = () => { if (over || seen1) return; if (document.hidden) setTimeout(guard, 2000); else end(); };
       setTimeout(guard, o.tap ? 8000 : 15000);       // файл не грузится — не держим игрока (пока приложение свёрнуто — ждём)
@@ -268,9 +345,9 @@ const CINE = (() => {
     if (OFF || on) return done();
     session(async setSkip => {
       if (typeof LANG !== 'undefined' && LANG.pick && !LANG.chosen) await LANG.pick(root(true));
-      preload('intro.mp4');
       if (has('logo_paladium.mp4')) await video('logo_paladium.mp4', setSkip, { tap: true, now: true });
-      await card(['PALLADIUM', 'представляет'], 2.8);
+      const pres = card(['PALLADIUM', 'представляет'], 2.8); sweep();      // v128: лого студии отыграло и освобождено; пролог готовится, пока стоит надпись
+      preload('intro.mp4'); await pres;
       if (has('intro.mp4')) await video('intro.mp4', setSkip, { now: true });
       let moved = false, shown = false; const menu = () => { if (!shown) { shown = true; done(); } };
       if (has('logo_game.webp')) moved = await logoToMenu('logo_game.webp', CFG.logoSec, menu);
@@ -294,7 +371,7 @@ const CINE = (() => {
     mark(k);
     // v124 (баг Создателя 27.11): при входе в мир (now) чёрный экран ролика не уходит, пока игра под ним не подставит сохранение и арену
     // выбранного мира. Раньше ролик гас первым, и 0,6–0,8 с была видна стартовая арена мира 1 (волна 1, золото 0, пустая сумка).
-    session(async setSkip => { if (has(vid)) await video(vid, setSkip, { now: !!now }); else await slides(k, nSlides(k), setSkip); if (now) { if (R) R.innerHTML = ''; } else await hide(); })
+    session(async setSkip => { if (has(vid)) await video(vid, setSkip, { now: !!now }); else await slides(k, nSlides(k), setSkip); if (now) { if (R) R.innerHTML = ''; sweep(); } else await hide(); })
       .then(async () => {
         if (!now) return then();
         freeze(true); solid = false;                    // бой под чёрным экраном не идёт; арена под ним уже рисуется каждый кадр (v120: под сплошным роликом — дважды в секунду)
@@ -410,5 +487,5 @@ const CINE = (() => {
   })();
 
   if (window.BOOT_KIND === '') preload('logo_paladium.mp4');      // обычный запуск: лого студии грузится, пока стоит лого игры
-  return { boot, intro, preload, world, finale, unlocked, replay, CFG, skip() { if (skipNow) skipNow(); }, get on() { return on; }, get off() { return OFF; }, get solid() { return solid; }, reset() { seen = {}; try { localStorage.removeItem(KEY); } catch (e) {} } };
+  return { boot, intro, preload, world, finale, unlocked, replay, CFG, get ios() { return IOS; }, get live() { return [...LIVE].filter(x => x.getAttribute('src')).length; }, get pre() { return Object.keys(PRE); }, skip() { if (skipNow) skipNow(); }, get on() { return on; }, get off() { return OFF; }, get solid() { return solid; }, reset() { seen = {}; try { localStorage.removeItem(KEY); } catch (e) {} } };
 })();
