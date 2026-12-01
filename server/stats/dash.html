@@ -404,9 +404,9 @@ function drawFunnel(d) {
   const SN = { RUNNING: 'Идёт', ON_HOLD: 'Заморожена', PAUSED: 'Пауза', DELETED: 'Удалена' };
   const cr = Object.values(camp).map(c => [c.name, SN[c.status] || c.status, '$' + c.budget + '/день', c.imp, c.taps, c.inst, money(c.spend), per(c.spend, c.inst)]);
   table('fuCamp', ['Кампания', 'Статус', 'Бюджет', 'Показы', 'Нажатия', 'Установки', 'Расход', 'Цена установки'], cr, 3);
-  const MS = { ACTIVE: 'Идёт', NOT_DELIVERING: 'Не показывается', PENDING_REVIEW: 'На проверке', IN_REVIEW: 'На проверке', PAUSED: 'Пауза', REJECTED: 'Отклонена', FINISHED: 'Закончилась', COMPLETED: 'Закончилась' };
-  table('fuMeta', ['Начало', 'Аудитория', 'Статус', 'Бюджет', 'Показы', 'Охват', 'Клики', 'Посещения сайта', 'Расход', 'Цена клика'],
-    (st.meta || []).map(m => [(new Date(m.start * 1000)).toLocaleDateString('ru-RU') + ' · Reels', m.audience || '', m.status_text || MS[m.status] || m.status, '$' + m.budget + '/день',
+  const MS = { ACTIVE: 'Идёт', NOT_DELIVERING: 'Не показывается', PENDING_REVIEW: 'На проверке', IN_REVIEW: 'На проверке', IN_PROCESS: 'На проверке', PAUSED: 'Пауза', REJECTED: 'Отклонена', FINISHED: 'Закончилась', COMPLETED: 'Закончилась' };
+  table('fuMeta', ['Кампания', 'Аудитория', 'Статус', 'Бюджет', 'Показы', 'Охват', 'Клики', 'Посещения сайта', 'Расход', 'Цена клика'],
+    (st.meta || []).map(m => [(m.name || 'Reels') + ' · с ' + (new Date(m.start * 1000)).toLocaleDateString('ru-RU'), m.audience || '', m.status_text || MS[m.status] || m.status, '$' + m.budget + '/день',
       m.imp, m.reach, m.clicks, m.visits, money(m.spend), per(m.spend, m.clicks)]), 4);
   const notes = [];
   if (!STORE) notes.push('Цифры рекламы и App Store видны только на dash.tashkent-reklama.uz.');
