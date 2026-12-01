@@ -470,7 +470,17 @@ function drawJournal(d) {
   const ST = { done: ['Сделано', 'var(--s3)'], wait: ['Ждём результат', 'var(--s1)'], fail: ['Не вышло', 'var(--bad)'] };
   const today = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
   const chans = {}; for (const e of all) chans[e.channel] = (chans[e.channel] || 0) + 1;
-  $('jrKpi').innerHTML = kpi(fmt(all.length), 'Действий всего', 'по ' + Object.keys(chans).length + ' каналам') +
+  const st = d.store || {}, so = d.social || {}, sm = (a, k) => (a || []).reduce((x, r) => x + (+r[k] || 0), 0);
+  const igImp = sm(st.meta, 'imp'), igClk = sm(st.meta, 'clicks'), igSp = sm(st.meta, 'spend');
+  const apImp = sm(st.ads, 'imp'), apTap = sm(st.ads, 'taps'), apInst = sm(st.ads, 'inst');
+  const dl = sm((st.store || []).filter(r => r.kind === 'app'), 'units'), goCl = sm(so.clicks, 'n');
+  const fol = sm(so.accounts, 'followers'), newP = (d.byDay || []).reduce((x, r) => x + (r.new || 0), 0);
+  const $m = n => '$' + Number(n || 0).toFixed(2);
+  $('jrKpi').innerHTML = kpi(fmt(igImp + apImp), 'Показы рекламы', 'Instagram ' + fmt(igImp) + ' · Apple Ads ' + fmt(apImp)) +
+    kpi(fmt(igClk + apTap), 'Нажатия на рекламу', 'расход ' + $m(igSp + sm(st.ads, 'spend'))) +
+    kpi(fmt(goCl), 'Переходы по ссылкам', 'сайт, Instagram, реклама (/go)') + kpi(fmt(dl), 'Скачивания App Store', 'Apple Ads установок: ' + fmt(apInst)) +
+    kpi(fmt(newP), 'Новые игроки', 'за период, все площадки') + kpi(fmt(fol), 'Подписчики Instagram') +
+    kpi(fmt(all.length), 'Действий всего', 'по ' + Object.keys(chans).length + ' каналам') +
     kpi(fmt(all.filter(e => (e.ts || '').slice(0, 10) === today).length), 'Сегодня') +
     kpi(fmt(all.filter(e => e.status === 'wait').length), 'Ждём результат') + kpi(fmt(all.filter(e => e.status === 'fail').length), 'Не вышло');
   $('nJr').textContent = all.length ? all.length + ' действий, последнее ' + (all[0].ts || '').slice(5).replace('-', '.') : 'что сделано для продвижения';
