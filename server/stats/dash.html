@@ -483,7 +483,7 @@ function drawJournal(d) {
     kpi(fmt(all.length), 'Действий всего', 'по ' + Object.keys(chans).length + ' каналам') +
     kpi(fmt(all.filter(e => (e.ts || '').slice(0, 10) === today).length), 'Сегодня') +
     kpi(fmt(all.filter(e => e.status === 'wait').length), 'Ждём результат') + kpi(fmt(all.filter(e => e.status === 'fail').length), 'Не вышло');
-  $('nJr').textContent = all.length ? all.length + ' действий, последнее ' + (all[0].ts || '').slice(5).replace('-', '.') : 'что сделано для продвижения';
+  $('nJr').textContent = all.length ? all.length + ' действий, последнее ' + (all[0].ts || '').slice(8, 10) + '.' + (all[0].ts || '').slice(5, 7) + ' ' + (all[0].ts || '').slice(11) : 'что сделано для продвижения';
   $('jrList').innerHTML = all.length ? '<table><tr><th>Когда</th><th>Канал</th><th>Что сделано</th><th>Результат</th><th class="r">Статус</th></tr>' + all.map(e => {
     const st = ST[e.status] || [e.status || '', 'var(--t3)'];
     const when = (e.ts || '').slice(8, 10) + '.' + (e.ts || '').slice(5, 7) + ' ' + (e.ts || '').slice(11);
