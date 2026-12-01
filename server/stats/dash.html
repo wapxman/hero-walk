@@ -82,7 +82,7 @@
       <span id="upd"></span>
     </header>
     <div class="bar">
-      <span class="seg tabs" id="tabs"><button data-v="fu" class="on">Воронка продаж</button><button data-v="an">Аналитика</button><button data-v="pr">Продвижение</button></span>
+      <span class="seg tabs" id="tabs"><button data-v="fu" class="on">Воронка продаж</button><button data-v="an">Аналитика</button><button data-v="so">Соцсети</button><button data-v="pr">Продвижение</button></span>
       <span><span class="lbl">Период</span><span class="seg" id="fDays"><button data-v="7">7 дней</button><button data-v="30" class="on">30 дней</button><button data-v="90">90 дней</button></span></span>
       <span><span class="lbl">Площадка</span><span class="seg" id="fPlat"><button data-v="all" class="on">Все</button><button data-v="android">Android</button><button data-v="ios">iPhone</button><button data-v="web">Сайт</button></span></span>
     </div>
@@ -137,6 +137,26 @@
       </div>
     </section>
 
+    <section id="so" hidden>
+      <div class="grid kpis" id="soKpi"></div>
+      <div class="grid cols2">
+        <div class="card"><h2>Аккаунты</h2><div class="sub">Подписчики и охват по площадкам</div><div id="soAcc"></div></div>
+        <div class="card"><h2>Переходы по ссылкам</h2><div class="sub">Уникальные переходы по ссылке с меткой за период (бот и превью ссылки не считаются)</div><div id="soSrc"></div></div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Переходы по дням</h2><div class="sub">Сколько людей открыли ссылку на игру из соцсетей</div><div id="soDays"></div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Посты и ролики</h2><div class="sub">Просмотры, лайки, комментарии, репосты по каждому ролику</div><div id="soPosts"></div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Ссылки для шапки профиля и постов</h2>
+        <div class="sub">Своя ссылка на каждую площадку: на iPhone открывает App Store, на Android — игру в браузере (до выхода в Google Play), и считает переходы</div>
+        <div id="soLinks"></div>
+      </div>
+      <div class="note" id="soNote"></div>
+    </section>
+
     <section id="pr" hidden>
       <div class="card" style="margin-bottom:12px">
         <h2>Откуда пришли новые игроки</h2>
@@ -170,6 +190,7 @@ if (location.hash.length > 1) {      // код из ссылки: запомин
 const API = /vercel\.app$|^dash\./.test(location.hostname) ? 'data' : 'api.php';
 // цифры App Store и Apple Ads — только на dash.tashkent-reklama.uz (собирает tenworlds-steam/store/funnel/collect.py)
 const STORE = /^dash\./.test(location.hostname) ? 'store' : '';
+const SOCIAL = STORE ? 'social' : '';      // соцсети: /srv/twstore/social.json (social.py на VPS + сборщик постов)
 const F = { days: 30, plat: /[?&]plat=test/.test(location.search) ? 'test' : 'all', tab: 'fu' };      // ?plat=test — пробные события (для проверки)
 const NAMES = { android: 'Android', ios: 'iPhone', web: 'Сайт', ru: 'Русский', en: 'Английский', Ganfaul: 'Ганфаул', Eira: 'Эйра', test: 'Проба' };
 const worldName = s => { const m = /^World(\d+)/.exec(s || ''); return m ? 'Мир ' + (+m[1]) : s; };
@@ -183,7 +204,7 @@ function seg(id, k, cb) {
   });
 }
 seg('fDays', 'days', load); seg('fPlat', 'plat', load);
-seg('tabs', 'tab', () => { for (const t of ['fu', 'an', 'pr']) $(t).hidden = F.tab !== t; });
+seg('tabs', 'tab', () => { for (const t of ['fu', 'an', 'so', 'pr']) $(t).hidden = F.tab !== t; });
 
 function gate(msg) { $('app').hidden = true; $('gate').hidden = false; $('ge').textContent = msg || ''; }
 $('gb').onclick = () => { key = $('gk').value.trim(); try { localStorage.setItem(KEY, key); } catch (e) {} load(); };
@@ -197,6 +218,7 @@ async function load() {
     if (r.status === 403) return gate('Код не подошёл.');
     if (!r.ok) throw new Error(r.status);
     d = await r.json();
+    if (SOCIAL) { try { const s = await fetch(SOCIAL, { headers: { 'X-Key': key }, cache: 'no-store' }); d.social = s.ok ? await s.json() : null; } catch (e) { d.social = null; } }
     if (STORE) { try { const s = await fetch(STORE, { headers: { 'X-Key': key }, cache: 'no-store' }); d.store = s.ok ? await s.json() : null; } catch (e) { d.store = null; } }
   } catch (e) { $('gate').hidden = true; $('app').hidden = false; $('upd').textContent = 'Нет связи с сервером (' + e.message + ')'; return; }
   $('gate').hidden = true; $('app').hidden = false;
@@ -249,6 +271,7 @@ function chart(days) {
 
 function draw(d) {
   drawFunnel(d);
+  drawSocial(d);
   const k = d.kpi;
   $('upd').textContent = 'Обновлено ' + d.updated + ' (Ташкент)';
   $('nodata').hidden = k.total > 0;
@@ -317,6 +340,36 @@ function drawFunnel(d) {
   }
   notes.push('Google Play пока не подключён: игра ещё на проверке. Установки Android видны в шаге «Первый запуск игры».');
   $('fuNote').innerHTML = notes.map(esc).join('<br>');
+}
+
+const SOC = { tiktok: 'TikTok', instagram: 'Instagram', reels: 'Instagram Reels', youtube: 'YouTube', telegram: 'Telegram', facebook: 'Facebook', browser: 'браузер' };
+const GO_LINKS = ['tiktok', 'instagram', 'reels', 'youtube', 'telegram'];
+function drawSocial(d) {
+  const so = d.social || {}, from = d.from, inR = r => r.day >= from;
+  const cl = (so.clicks || []).filter(inR), sum = (a, k) => a.reduce((s, r) => s + (+r[k] || 0), 0);
+  const posts = (so.posts || []).filter(p => !p.day || p.day >= from), acc = so.accounts || [];
+  const by = (a, k) => { const m = {}; for (const r of a) m[r[k]] = (m[r[k]] || 0) + r.n; return Object.entries(m).sort((x, y) => y[1] - x[1]); };
+  const fol = acc.reduce((s, a) => s + (+a.followers || 0), 0);
+  $('soKpi').innerHTML = kpi(acc.length ? fmt(fol) : '—', 'Подписчиков', acc.length ? acc.map(a => (SOC[a.platform] || a.platform) + ': ' + fmt(a.followers)).join(', ') : 'аккаунты ещё не подключены') +
+    kpi(fmt(sum(posts, 'views')), 'Просмотров роликов', 'за период, ' + posts.length + ' постов') + kpi(fmt(sum(posts, 'likes')), 'Лайков') +
+    kpi(fmt(sum(cl, 'n')), 'Переходов по ссылке', 'iPhone: ' + fmt(sum(cl.filter(r => r.plat === 'ios'), 'n')) + ', Android: ' + fmt(sum(cl.filter(r => r.plat === 'android'), 'n')));
+  table('soAcc', ['Площадка', 'Аккаунт', 'Подписчики', 'Просмотры профиля', 'Лайки всего'], acc.map(a => [SOC[a.platform] || a.platform, '@' + (a.handle || ''), +a.followers || 0, +a.profile_views || 0, +a.likes || 0]), 2);
+  bars('soSrc', by(cl, 'src'), x => SOC[x] || x, 'var(--s2)');
+  const days = {}; for (const r of cl) days[r.day] = (days[r.day] || 0) + r.n;
+  bars('soDays', Object.entries(days).sort().reverse().slice(0, 31), x => x.split('-').reverse().slice(0, 2).join('.'), 'var(--s2)');
+  table('soPosts', ['Дата', 'Площадка', 'Ролик', 'Просмотры', 'Лайки', 'Комментарии', 'Репосты'],
+    posts.slice().sort((a, b) => (b.day || '').localeCompare(a.day || '')).map(p => [(p.day || '').split('-').reverse().join('.'), SOC[p.platform] || p.platform, p.title || p.url || '', +p.views || 0, +p.likes || 0, +p.comments || 0, +p.shares || 0]), 3);
+  $('soLinks').innerHTML = '<table>' + GO_LINKS.map(k => { const u = 'https://game.tashkent-reklama.uz/go/' + k;
+    return '<tr><td class="msg">' + esc(SOC[k] || k) + '</td><td class="msg"><code>' + u + '</code></td><td class="r"><button class="act" data-u="' + u + '">Скопировать</button></td></tr>'; }).join('') + '</table>';
+  $('soLinks').onclick = e => { const b = e.target.closest('button[data-u]'); if (!b) return; navigator.clipboard && navigator.clipboard.writeText(b.dataset.u); b.textContent = 'Скопировано'; setTimeout(() => { b.textContent = 'Скопировать'; }, 1500); };
+  const n = [];
+  if (!SOCIAL) n.push('Соцсети видны только на dash.tashkent-reklama.uz.');
+  else if (!d.social) n.push('Данные по соцсетям пока не пришли.');
+  else {
+    n.push('Переходы обновлены ' + so.updated + ' (каждые 10 минут). Любая своя метка тоже работает: game.tashkent-reklama.uz/go/blogger_ivan.');
+    n.push(so.posts_updated ? 'Посты и подписчики обновлены ' + so.posts_updated + '.' : 'Посты и подписчики появятся, когда подключим кабинеты TikTok и Instagram.');
+  }
+  $('soNote').innerHTML = n.map(esc).join('<br>');
 }
 
 const link = () => 'https://wapxman.github.io/hero-walk/?src=' + encodeURIComponent(($('srcIn').value.trim() || 'telegram').toLowerCase().replace(/[^a-z0-9_\-]/g, '_'));
