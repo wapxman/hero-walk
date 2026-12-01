@@ -64,6 +64,12 @@
   .fstep .v { text-align: right; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
   .fstep .cv { text-align: right; color: var(--t3); font-size: 13px; }
   .fstep.money .tr i { background: var(--s3); } .fstep.ad .tr i { background: var(--s2); }
+  .nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .nav button { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; color: var(--t2); font: inherit; cursor: pointer; }
+  .nav button b { display: block; font-size: 19px; color: var(--t1); margin-bottom: 3px; }
+  .nav button span { font-size: 13px; color: var(--t3); }
+  .nav button.on { border-color: var(--s1); background: #1d2a3a; } .nav button.on span { color: var(--t2); }
+  .sech { font-size: 20px; margin: 4px 0 12px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -81,14 +87,32 @@
       <h1>TEN WORLDS <small>аналитика и продвижение</small></h1>
       <span id="upd"></span>
     </header>
+    <nav class="nav" id="tabs">
+      <button data-v="mo" class="on"><b>Деньги</b><span id="nMo">доход и расходы</span></button>
+      <button data-v="fu"><b>Воронка продаж</b><span id="nFu">от рекламы до покупки</span></button>
+      <button data-v="an"><b>Игроки</b><span id="nAn">кто и как играет</span></button>
+      <button data-v="so"><b>Соцсети</b><span id="nSo">TikTok, Instagram</span></button>
+      <button data-v="pr"><b>Продвижение</b><span id="nPr">ссылки с меткой</span></button>
+    </nav>
     <div class="bar">
-      <span class="seg tabs" id="tabs"><button data-v="fu" class="on">Воронка продаж</button><button data-v="an">Аналитика</button><button data-v="so">Соцсети</button><button data-v="pr">Продвижение</button></span>
+      
       <span><span class="lbl">Период</span><span class="seg" id="fDays"><button data-v="7">7 дней</button><button data-v="30" class="on">30 дней</button><button data-v="90">90 дней</button></span></span>
       <span><span class="lbl">Площадка</span><span class="seg" id="fPlat"><button data-v="all" class="on">Все</button><button data-v="android">Android</button><button data-v="ios">iPhone</button><button data-v="web">Сайт</button></span></span>
     </div>
     <div class="note" id="nodata" hidden><b>Данных пока нет.</b> Игроки появятся здесь, когда выйдет версия игры с отправкой статистики на наш сервер (сайт, Android, iPhone). Считаются только настоящие игроки: тестовые сборки и автопроверки сюда не попадают.</div>
 
-    <section id="fu">
+    <section id="mo">
+      <div class="sech">Деньги</div>
+      <div class="grid kpis" id="moKpi"></div>
+      <div class="grid cols2">
+        <div class="card"><h2>Откуда доход</h2><div class="sub">За период, в долларах</div><div id="moSrc"></div></div>
+        <div class="card"><h2>Реклама в игре (AdMob)</h2><div class="sub">Полноэкранная реклама между раундами</div><div class="grid kpis" id="moAd" style="margin:0"></div></div>
+      </div>
+      <div class="card" style="margin-bottom:12px"><h2>По дням</h2><div class="sub">Доход и расход за каждый день</div><div id="moDays"></div></div>
+      <div class="note" id="moNote"></div>
+    </section>
+
+    <section id="fu" hidden>
       <div class="grid kpis" id="fuKpi"></div>
       <div class="card" style="margin-bottom:12px">
         <h2>Воронка продаж</h2>
@@ -191,7 +215,7 @@ const API = /vercel\.app$|^dash\./.test(location.hostname) ? 'data' : 'api.php';
 // цифры App Store и Apple Ads — только на dash.tashkent-reklama.uz (собирает tenworlds-steam/store/funnel/collect.py)
 const STORE = /^dash\./.test(location.hostname) ? 'store' : '';
 const SOCIAL = STORE ? 'social' : '';      // соцсети: /srv/twstore/social.json (social.py на VPS + сборщик постов)
-const F = { days: 30, plat: /[?&]plat=test/.test(location.search) ? 'test' : 'all', tab: 'fu' };      // ?plat=test — пробные события (для проверки)
+const F = { days: 30, plat: /[?&]plat=test/.test(location.search) ? 'test' : 'all', tab: 'mo' };      // ?plat=test — пробные события (для проверки)
 const NAMES = { android: 'Android', ios: 'iPhone', web: 'Сайт', ru: 'Русский', en: 'Английский', Ganfaul: 'Ганфаул', Eira: 'Эйра', test: 'Проба' };
 const worldName = s => { const m = /^World(\d+)/.exec(s || ''); return m ? 'Мир ' + (+m[1]) : s; };
 const spotName = s => String(s).replace(/World0?(\d+)/, 'Мир $1').replace(/Wave0?(\d+)/, 'волна $1').replace('Boss', 'босс');
@@ -204,7 +228,7 @@ function seg(id, k, cb) {
   });
 }
 seg('fDays', 'days', load); seg('fPlat', 'plat', load);
-seg('tabs', 'tab', () => { for (const t of ['fu', 'an', 'so', 'pr']) $(t).hidden = F.tab !== t; });
+seg('tabs', 'tab', () => { for (const t of ['mo', 'fu', 'an', 'so', 'pr']) $(t).hidden = F.tab !== t; });
 
 function gate(msg) { $('app').hidden = true; $('gate').hidden = false; $('ge').textContent = msg || ''; }
 $('gb').onclick = () => { key = $('gk').value.trim(); try { localStorage.setItem(KEY, key); } catch (e) {} load(); };
@@ -270,6 +294,7 @@ function chart(days) {
 }
 
 function draw(d) {
+  drawMoney(d);
   drawFunnel(d);
   drawSocial(d);
   const k = d.kpi;
@@ -290,6 +315,39 @@ function draw(d) {
   table('cine', ['Ролик', 'Досмотрели', 'Закрыли'], d.cine, 1);
   table('errs', ['Ошибка', 'Раз', 'Игроков', 'Версия'], d.errors, 1);
   table('sources', ['Метка', 'Новых игроков', 'Вернулись в другой день', 'Дошли до мира 2'], d.sources, 1);
+}
+
+function drawMoney(d) {
+  const st = d.store || {}, from = d.from, inR = r => r.day >= from;
+  const ios = F.plat === 'all' || F.plat === 'ios', andr = F.plat === 'all' || F.plat === 'android';
+  const am = (st.admob || []).filter(inR).filter(r => (r.app === 'ios' && ios) || (r.app === 'android' && andr));
+  const ads = ios ? (st.ads || []).filter(inR) : [], pro = ios ? (st.store || []).filter(inR).filter(r => r.kind === 'pro') : [];
+  const sum = (a, k) => a.reduce((s, r) => s + (+r[k] || 0), 0);
+  const money = n => (n < 0 ? '−$' : '$') + Math.abs(Number(n || 0)).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const adm = sum(am, 'earn'), proGross = sum(pro, 'usd'), proNet = proGross * 0.85, spend = sum(ads, 'spend'), income = adm + proNet, profit = income - spend;
+  $('moKpi').innerHTML = kpi(money(income), 'Доход', 'реклама в игре + PRO после комиссии Apple') + kpi(money(adm), 'Реклама в игре', 'AdMob, расчётный') +
+    kpi(money(proNet), 'Продажи PRO', fmt(sum(pro, 'units')) + ' покупок, ' + money(proGross) + ' до комиссии 15%') + kpi(money(spend), 'Расход на рекламу', 'Apple Ads') +
+    kpi(money(profit), 'Итог', profit >= 0 ? 'доход минус расход' : 'пока в минусе');
+  $('nMo').textContent = money(profit) + ' итог за ' + F.days + ' дн.';
+  bars('moSrc', [['Реклама в игре', +adm.toFixed(2)], ['Продажи PRO', +proNet.toFixed(2)], ['Расход на рекламу', +spend.toFixed(2)]].filter(r => r[1] > 0), null, 'var(--s3)');
+  const imp = sum(am, 'imp'), req = sum(am, 'req');
+  $('moAd').innerHTML = kpi(fmt(imp), 'Показов', 'запросов: ' + fmt(req)) + kpi(imp ? money(1000 * adm / imp) : '—', 'За 1000 показов', 'eCPM') +
+    kpi(money(sum(am.filter(r => r.app === 'ios'), 'earn')), 'iPhone') + kpi(money(sum(am.filter(r => r.app === 'android'), 'earn')), 'Android');
+  const days = {};
+  const add = (day, k, v) => { (days[day] = days[day] || { a: 0, p: 0, s: 0 })[k] += v; };
+  am.forEach(r => add(r.day, 'a', r.earn)); pro.forEach(r => add(r.day, 'p', r.usd * 0.85)); ads.forEach(r => add(r.day, 's', r.spend));
+  const rows = Object.keys(days).sort().reverse().filter(k => days[k].a || days[k].p || days[k].s).map(k => { const x = days[k];
+    return [k.split('-').reverse().join('.'), money(x.a), money(x.p), money(x.s), money(x.a + x.p - x.s)]; });
+  table('moDays', ['День', 'Реклама в игре', 'PRO', 'Расход', 'Итог'], rows, 1);
+  const n = [];
+  if (!STORE) n.push('Деньги видны только на dash.tashkent-reklama.uz.');
+  else if (!d.store) n.push('Данные о деньгах пока не пришли.');
+  else {
+    n.push('Обновлено ' + d.store.updated + ', раз в 2 часа. AdMob показывает расчётный доход, окончательный — в конце месяца; выплата от $100.');
+    n.push('PRO — из App Store с задержкой около суток; Google Play добавится после одобрения игры.');
+    if (d.store.errors && d.store.errors.length) n.push('Не удалось: ' + d.store.errors.join('; ') + '.');
+  }
+  $('moNote').innerHTML = n.map(esc).join('<br>');
 }
 
 function drawFunnel(d) {
