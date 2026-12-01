@@ -213,6 +213,19 @@ const TALLY = (() => {
     if (!WIN || WIN.style.display !== 'flex') return;
     WIN.style.display = 'none'; if (typeof STORE !== 'undefined') STORE.freeze(false);
     const f = winDone; winDone = null; if (f) f();
+    askRating();
+  }
+  // Просьба оценить игру (02.12, продвижение): один раз — после итогов первого пройденного мира (победа над боссом — лучший момент).
+  // Само окно показывает система (iPhone: AppStore.requestReview; Android: Play In-App Review) и сама решает, показывать ли его.
+  // Мост: DuelStore.requestReview() — если оболочка его ещё не умеет, ничего не происходит. Пробы и автопрогон не просят.
+  function askRating() {
+    try {
+      if (auto() || online() || localStorage.getItem('hw_rate_asked')) return;
+      const ds = window.DuelStore;
+      if (!ds || typeof ds.requestReview !== 'function') return;
+      localStorage.setItem('hw_rate_asked', String(Date.now()));
+      setTimeout(() => { try { ds.requestReview(); } catch (e) {} }, 900);
+    } catch (e) {}
   }
   addEventListener('keydown', e => { if (WIN && WIN.style.display === 'flex') { e.stopPropagation(); if (['Enter', 'Space', 'Escape'].includes(e.code) && !e.repeat) { e.preventDefault(); closeWin(); } } }, true);
   // итоги — после окна «Босс повержен» (store.js) и финала (cine.js), перед картой перехода: этот файл подключён раньше них
