@@ -435,8 +435,8 @@ function drawFunnel(d) {
   $('fuNote').innerHTML = notes.map(esc).join('<br>');
 }
 
-const SOC = { tiktok: 'TikTok', instagram: 'Instagram', ig_ads: 'Реклама Instagram', site: 'Сайт игры (EN)', site_ru: 'Сайт игры (RU)', site_uz: 'Сайт игры (UZ)', press: 'Пресс-кит', reels: 'Instagram Reels', youtube: 'YouTube', telegram: 'Telegram', facebook: 'Facebook', browser: 'браузер' };
-const GO_LINKS = ['instagram', 'ig_ads', 'telegram', 'youtube', 'tiktok'];
+const SOC = { tiktok: 'TikTok', instagram: 'Instagram', ig_ads: 'Реклама Instagram', site: 'Сайт игры (EN)', site_ru: 'Сайт игры (RU)', site_uz: 'Сайт игры (UZ)', press: 'Пресс-кит', reels: 'Instagram Reels', youtube: 'YouTube', itch: 'itch.io', reddit: 'Reddit', telegram: 'Telegram', facebook: 'Facebook', browser: 'браузер' };
+const GO_LINKS = ['instagram', 'ig_ads', 'telegram', 'youtube', 'itch', 'reddit', 'tiktok'];
 function drawSocial(d) {
   const so = d.social || {}, from = d.from, inR = r => r.day >= from;
   const cl = (so.clicks || []).filter(inR), sum = (a, k) => a.reduce((s, r) => s + (+r[k] || 0), 0);
