@@ -188,6 +188,7 @@
     </section>
 
     <section id="jr" hidden>
+      <div class="card" style="margin-bottom:12px" id="jrGoal"></div>
       <div class="grid kpis" id="jrKpi"></div>
       <div class="card" style="margin-bottom:12px">
         <h2>Журнал продвижения</h2>
@@ -476,6 +477,11 @@ function drawJournal(d) {
   const dl = sm((st.store || []).filter(r => r.kind === 'app'), 'units'), goCl = sm(so.clicks, 'n');
   const fol = sm(so.accounts, 'followers'), newP = (d.byDay || []).reduce((x, r) => x + (r.new || 0), 0);
   const $m = n => '$' + Number(n || 0).toFixed(2);
+  const allDl = sm((st.store || []).filter(r => r.kind === 'app'), 'units');      // за всё время, что отдаёт App Store (40 дней)
+  const GOAL = 10000, pctG = Math.min(100, 100 * allDl / GOAL);
+  $('jrGoal').innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:20px">Цель: 10 000 скачиваний</b><span style="color:var(--t2)">' + fmt(allDl) + ' из 10 000 · ' + pctG.toFixed(pctG < 1 ? 2 : 1) + '%</span></div>' +
+    '<div style="height:14px;background:#2a2a28;border-radius:7px;margin-top:8px;overflow:hidden"><i style="display:block;height:100%;width:' + Math.max(pctG, 0.4) + '%;background:var(--s3)"></i></div>' +
+    '<div class="sub" style="margin-top:6px">Скачивания App Store (данные Apple с задержкой около суток); Google Play добавится после одобрения игры</div>';
   $('jrKpi').innerHTML = kpi(fmt(igImp + apImp), 'Показы рекламы', 'Instagram ' + fmt(igImp) + ' · Apple Ads ' + fmt(apImp)) +
     kpi(fmt(igClk + apTap), 'Нажатия на рекламу', 'расход ' + $m(igSp + sm(st.ads, 'spend'))) +
     kpi(fmt(goCl), 'Переходы по ссылкам', 'сайт, Instagram, реклама (/go)') + kpi(fmt(dl), 'Скачивания App Store', 'Apple Ads установок: ' + fmt(apInst)) +
